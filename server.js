@@ -33,7 +33,8 @@ const CACHE_TTL = 12 * 60 * 60 * 1000;
 // skrapningen faktiskt är trasig, inte att sidan saknat trafik.
 const REWARM_INTERVAL = 4 * 60 * 60 * 1000;
 
-const FALLBACK = { bensin95: 18.90, diesel: 17.50, _source: 'fallback' };
+// Ungefärliga reservpriser, uppdateras manuellt. Circle K:s listpris 2026-11-20.
+const FALLBACK = { bensin95: 15.39, diesel: 20.74, _source: 'fallback' };
 
 const HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',

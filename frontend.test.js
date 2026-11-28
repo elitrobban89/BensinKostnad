@@ -302,8 +302,8 @@ test('bcGetElHomePriceAsync använder cache och faller tillbaka vid fel', async 
 test('bcGetFuelPricesAsync faller tillbaka på fasta priser vid nätverksfel', async () => {
   const ctx = createEnv({ fetchHandler: () => Promise.reject(new Error('nere')) });
   const priser = await ctx.bcGetFuelPricesAsync();
-  assert.equal(priser.bensin95, 18.90);
-  assert.equal(priser.diesel, 17.50);
+  assert.equal(priser.bensin95, 15.39);
+  assert.equal(priser.diesel, 20.74);
 });
 
 // ── Bränslejämförelsen ───────────────────────────────────────────
