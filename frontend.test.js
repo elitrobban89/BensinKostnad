@@ -776,6 +776,36 @@ test('bcFetchChargeStops hoppar över korta resor och fossilläge', () => {
   assert.equal(ctx.fetchLog.length, 0);
 });
 
+test('bcFetchChargeStops planerar på den valda bilens räckvidd ur CarAdvice', async () => {
+  const ctx = createEnv({ fetchHandler: () => jsonResponse(STOPS_DATA) });
+  ctx.bcApplyEvData([{ carName: 'Abarth 500e Convertible', kwhPerMil: 1.46, rangeKm: 255 }]);
+  ctx.els['bc-brand'].value = 'Abarth';
+  ctx.els['bc-model'].value = '500e Convertible (el)';
+  ctx.bcIsElectric = true;
+  ctx.els['bc-dest'].value = 'Jönköping';
+  ctx.els['bc-km'].value = '20'; // 200 km — under 25 mil, men över ett hopp (191 km) för den här bilen
+  ctx.bcRouteStartLat = 57.71; ctx.bcRouteStartLon = 11.97;
+  ctx.bcRouteEndLat = 57.78;   ctx.bcRouteEndLon = 14.16;
+  ctx.bcFetchChargeStops();
+  await tick();
+  assert.equal(ctx.fetchLog.length, 1);
+  assert.ok(ctx.fetchLog[0].includes('rangeKm=255'));
+  assert.match(ctx.els['bc-chargeStops'].innerHTML, /Abarth 500e Convertibles räckvidd, 25,5 mil \(WLTP\)/);
+});
+
+test('bcFetchChargeStops faller tillbaka på generiska 40 mil när bilen saknar räckvidd', async () => {
+  const ctx = createEnv({ fetchHandler: () => jsonResponse(STOPS_DATA) });
+  ctx.bcIsElectric = true;
+  ctx.els['bc-dest'].value = 'Stockholm';
+  ctx.els['bc-km'].value = '40';
+  ctx.bcRouteStartLat = 57.71; ctx.bcRouteStartLon = 11.97;
+  ctx.bcRouteEndLat = 59.33;   ctx.bcRouteEndLon = 18.07;
+  ctx.bcFetchChargeStops();
+  await tick();
+  assert.ok(ctx.fetchLog[0].includes('rangeKm=400'));
+  assert.match(ctx.els['bc-chargeStops'].innerHTML, /generisk elbil med 40 mil räckvidd/);
+});
+
 test('bcRenderChargeStops döljer rutan när inga stopp behövs', () => {
   const ctx = createEnv();
   ctx.bcRenderChargeStops(STOPS_DATA); // skapa rutan först
