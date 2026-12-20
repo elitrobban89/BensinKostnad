@@ -20,6 +20,7 @@ En interaktiv webbkalkylator för att beräkna resekostnaden för bensin-, diese
 - **Bränslejämförelse** — under resultatet visas vad samma resa kostar med de andra drivmedlen (genomsnittsbil: 0,75 l/10km bensin, 0,60 diesel, 1,7 kWh/mil el) med aktuella priser och billigare/dyrare-badge i procent
 - **Tillval sist i resultatet** (2026-12-20, `#bc-mer`) — uträkning, milersättning, dela kostnaden och pendling ligger bakom en liten knapp allra sist. Jämförelsen med andra drivmedel har en egen rad i full bredd, med dela-knappen under
 - **Laddpriset byts direkt** (2026-12-20) — snittpriset visas så fort man väljer snabbladdare och ersätts när priset från Elbilsladdning kommit, och ett framme resultat räknas om. Ett sent svar kan inte skriva över ett nyare val (`bcPrisNr`)
+- **Hela rutten i bild och en stilla sida** (2026-12-20) — kartan mäts om när den byter storlek och visar hela rutten, och sidan glider inte längre efter en beräkning
 - **Milersättning** — resultatet jämför bränslekostnaden med Skatteverkets skattefria schablon (25 kr/mil) och visar marginal eller underskott
 - **Samåkning** — chips 1–5 personer delar kostnaden och visar kr/person; valet följer med i delade länkar (`pers`)
 - **Pendlingsläge** — kryssruta som räknar årskostnad (220 arbetsdagar, tur & retur); följer med i delade länkar (`pendla`)
