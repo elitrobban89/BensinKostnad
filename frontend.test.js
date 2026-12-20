@@ -673,6 +673,45 @@ test('bcFetchFastPrice faller tillbaka på konstanten vid nätverksfel', async (
   assert.match(ctx.els['bc-priceHint'].textContent, /4–7 kr\/kWh/);
 });
 
+test('snabbladdarpriset byts direkt, även när servern inte hunnit svara', () => {
+  const ctx = createEnv({ fetchHandler: () => new Promise(() => {}) });
+  ctx.bcIsElectric = true;
+  ctx.els['bc-price'].value = '3.24';
+  ctx.bcSelectChargeMode('fast');
+  assert.equal(ctx.els['bc-price'].value, '5.89');
+  assert.match(ctx.els['bc-priceHint'].textContent, /hämtar priset närmast dig/);
+});
+
+test('ett sent hemmapris skriver inte över snabbladdarpriset', async () => {
+  let slappHemma;
+  const ctx = createEnv({
+    fetchHandler: url => url.includes('electricity-price')
+      ? new Promise(r => { slappHemma = () => r(jsonResponse({ zone: 'SE4', spot: 1.59, _source: 'elprisetjustnu' })); })
+      : jsonResponse({ source: 'national-average', priceKr: 4.72 })
+  });
+  ctx.bcIsElectric = true;
+  ctx.bcSelectChargeMode('home');
+  ctx.bcSelectChargeMode('fast');
+  await tick();
+  slappHemma();
+  await tick();
+  assert.equal(ctx.els['bc-price'].value, '4.72');
+  // Positionen hämtar om priset, men valet står kvar på snabbladdare.
+  ctx.bcAutoFetchFuelPrice('Malmö', 55.6, 13);
+  await tick();
+  assert.equal(ctx.els['bc-price'].value, '4.72');
+});
+
+test('resultatet räknas om när man byter till snabbladdare', async () => {
+  const ctx = createEnv({ fetchHandler: () => jsonResponse({ source: 'national-average', priceKr: 5 }) });
+  let omraknat = 0;
+  ctx.bcRefreshCalc = () => { omraknat++; };
+  ctx.bcIsElectric = true;
+  ctx.bcSelectChargeMode('fast');
+  await tick();
+  assert.equal(omraknat, 2); // snittpriset direkt, sedan det hämtade
+});
+
 test('bcFetchFastPrice använder 30-minuterscachen utan nytt anrop', async () => {
   const ctx = createEnv({ fetchHandler: () => Promise.reject(new Error('ska inte anropas')) });
   ctx.bcIsElectric = true;
@@ -694,27 +733,66 @@ test('bcRenderExtras räknar milersättning och markerar marginal/underskott', (
   const ctx = createEnv();
   ctx.bcRenderExtras(61.2, 500); // ersättning 61,2 × 25 = 1 530 kr > 500 kr
   assert.match(normSp(ctx.els['bc-milersRow'].innerHTML), /1 530 kr/);
-  assert.match(normSp(ctx.els['bc-milersRow'].innerHTML), /1 030 kr marginal/);
+  assert.match(normSp(ctx.els['bc-milersRow'].innerHTML), /1 030 kr över/);
+  assert.match(normSp(ctx.els['bc-mer-ers-tal'].innerHTML), /\+1 030 kr/);
   ctx.bcRenderExtras(10, 500); // ersättning 250 kr < 500 kr
-  assert.match(normSp(ctx.els['bc-milersRow'].innerHTML), /250 kr saknas/);
+  assert.match(normSp(ctx.els['bc-milersRow'].innerHTML), /saknas 250 kr/);
+  assert.match(normSp(ctx.els['bc-mer-ers-tal'].innerHTML), /−250 kr/);
 });
 
 test('samåkningschips ger kr/person och pendling ger årskostnad', () => {
   const ctx = createEnv();
   ctx.bcRenderExtras(30, 500);
-  assert.equal(ctx.els['bc-perPerson'].innerHTML, ''); // 1 person → ingen rad
+  assert.match(ctx.els['bc-mer-dela-tal'].innerHTML, /1 person/);
   ctx.bcPersons = 4;
   ctx.bcUpdateExtras();
-  assert.match(ctx.els['bc-perPerson'].innerHTML, /125,00 kr\/person/);
+  assert.match(ctx.els['bc-mer-dela-tal'].innerHTML, /125 kr\/person/);
   assert.ok(ctx.els['bc-pers4'].classList.contains('active'));
   // pendling utan retur-kryss: dagskostnad dubblas → 500 × 2 × 220 = 220 000
   ctx.bcCommute = true;
   ctx.bcUpdateExtras();
-  assert.match(normSp(ctx.els['bc-annualCost'].innerHTML), /220 000 kr\/år/);
+  assert.match(normSp(ctx.els['bc-mer-pendla-tal'].innerHTML), /220 000 kr\/år/);
   // med retur-kryss är kostnaden redan tur & retur → 500 × 220 = 110 000
   ctx.els['bc-returresa'].checked = true;
   ctx.bcUpdateExtras();
-  assert.match(normSp(ctx.els['bc-annualCost'].innerHTML), /110 000 kr\/år/);
+  assert.match(normSp(ctx.els['bc-mer-pendla-tal'].innerHTML), /110 000 kr\/år/);
+});
+
+test('tillvalen sist i resultatet är stängda från början och behåller läget vid ny beräkning', () => {
+  const ctx = createEnv();
+  ctx.bcRenderExtras(30, 500);
+  assert.equal(ctx.els['bc-merPanel'].hidden, true);
+  ctx.els['bc-merKnapp'].listeners.click[0]();
+  assert.equal(ctx.els['bc-merPanel'].hidden, false);
+  ctx.bcRenderExtras(40, 500);
+  assert.equal(ctx.els['bc-merPanel'].hidden, false);
+});
+
+test('temats sektion runt kalkylatorn går inte att scrolla inuti', () => {
+  const ctx = createEnv();
+  const yttre = { overflowY: 'visible', scrollTop: 0, style: {}, parentElement: ctx.document.body };
+  const sektion = { overflowY: 'hidden', scrollTop: 1350, style: {}, parentElement: yttre };
+  ctx.getComputedStyle = el => ({ overflowY: el.overflowY });
+  ctx.bcLasSektionen({ parentElement: sektion });
+  assert.equal(sektion.scrollTop, 0);
+  assert.equal(sektion.style.overflow, 'clip');
+  assert.equal(yttre.style.overflow, undefined);
+});
+
+test('hela rutten visas om när kartan byter storlek, men inte när användaren själv zoomat', () => {
+  const ctx = createEnv();
+  const anrop = [];
+  let storlek;
+  ctx.ResizeObserver = function(fn) { storlek = fn; this.observe = () => {}; };
+  ctx.els['bc-map'] = { clientWidth: 334, clientHeight: 400, l: {}, addEventListener(t, fn) { this.l[t] = fn; } };
+  ctx.bcMap = { invalidateSize() { anrop.push('mät'); }, fitBounds() { anrop.push('visa'); } };
+  ctx.bcRouteLayer = { getBounds() { return {}; } };
+  ctx.bcFoljKartan();
+  storlek();
+  assert.deepEqual(anrop, ['mät', 'visa']);
+  ctx.els['bc-map'].l.wheel();
+  storlek();
+  assert.deepEqual(anrop, ['mät', 'visa', 'mät']);
 });
 
 test('delad länk bär med sig personer och pendlingsläge', () => {
