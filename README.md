@@ -9,6 +9,7 @@ En interaktiv webbkalkylator för att beräkna resekostnaden för bensin-, diese
 ## Funktioner
 
 - **Aurora bakom kalkylatorn och glaspanel** (2026-09-27) — WordPress-sektionen bakom appen (förut vit) får en mättad aurora i bärnsten, rosa, violett och cyan som driver och skiftar; appens panel blir frostat glas med vandrande färgkant och pulserande färgsken, korten inuti är vita som förut. Första försöket gjorde korten till glas och lades inne i appen — fel yta, och appen var bättre förut
+- **Hela kalkylatorn i en vy, med 3D** (2026-12-20, `bcScen`/`bcSamla`) — från 1000 px ligger sträcka, fordon och pris i tre kolumner på en mörk panel; ytterkolumnerna är vinklade inåt och rätas upp vid hover eller fokus. Resultatet har kartan till vänster och siffrorna till höger. På mobil staplas allt, med resultatrutorna två och två. All CSS injiceras från JS:et, så WordPress-blocket behöver inte klistras om
 - **Glasknappen "Räkna ut kostnaden"** — samma designspråk som bilrådgivningens "Hitta min bil" (lila→indigo, 14 px, glansstråk) plus välvd glasreflex, mörkare botten och samma färgkant; glansen sveper av sig själv eftersom en telefon inte har hovring
 - **Scrollar till resultatet** efter beräkningen — förut scrollades kartan till "närmaste" läge och resultatet låg ofta kvar under kanten; `scroll-margin-top` håller rubriken fri från temats huvud
 - **Stöd för bensin, diesel och el** — väljer rätt enheter och formel automatiskt baserat på fordonstyp
@@ -146,7 +147,7 @@ docker run -p 3000:3000 bilresa-server
 - **`/health`** — status OK + CORS-headern; versionerna splashen läser (Node 26, Express 5); `priceCache` rapporterar `cold` före och `warm` efter en lyckad prishämtning
 - **`warmUpCache`** — förvärmningen fyller cachen vid start så första anropet svarar direkt; fel sväljs så servern startar ändå; omvärmningsintervallet rymmer minst två försök per TTL-fönster så ett enstaka hämtningsfel inte ger falskt cold-larm
 
-**Frontend (`frontend.test.js`, 47 st):** kör `bensinkostnad-wpcode.js` i en DOM-stubbad vm-kontext —
+**Frontend (`frontend.test.js`, 49 st):** kör `bensinkostnad-wpcode.js` i en DOM-stubbad vm-kontext —
 
 - **Elzoner** — latitud → SE1–SE4 (Kiruna/Umeå/Sundsvall/Gävle/Stockholm/Malmö), null → SE3
 - **CO₂** — faktor per bränsleläge; rutan skapas med rätt enhetsetikett (elmix/förbränning)
