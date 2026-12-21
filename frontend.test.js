@@ -329,7 +329,7 @@ test('bcRenderComparison visar alternativen med kostnad och CO2', async () => {
   assert.match(html, /335 kr/);       // 30 x 0,75 x 14,87
   assert.match(html, /304 kr/);       // 30 x 0,60 x 16,87
   assert.match(html, /242 kr/);       // 30 x 1,70 x 4,75
-  assert.match(html, /300 kr/);       // 30 x 1,70 x 5,89
+  assert.match(html, /341 kr/);       // 30 x 1,70 x 6,69
   assert.match(html, /53 kg CO/);     // 30 x 0,75 x 2,36
   assert.match(html, /dyrare/);
   assert.match(html, /inte livscykel/);
@@ -669,8 +669,66 @@ test('bcFetchFastPrice faller tillbaka på konstanten vid nätverksfel', async (
   ctx.bcIsElectric = true;
   ctx.bcFetchFastPrice();
   await tick();
-  assert.equal(ctx.els['bc-price'].value, '5.89'); // BC_EL_FAST_AVG = BC_LADDPRIS.dc400 (snabbladdning)
+  assert.equal(ctx.els['bc-price'].value, '6.69'); // BC_EL_FAST_AVG = BC_LADDPRIS.dc400 (snabbladdning)
   assert.match(ctx.els['bc-priceHint'].textContent, /4–7 kr\/kWh/);
+});
+
+// Circle K:s pris kommer från nattrutinens lista hos CarAdvice; talet i filen är reserv
+const laddprisSvar = (pris) => (url) => url.indexOf('/api/laddpriser') !== -1
+  ? jsonResponse({ priser: [{ natverk: 'ionity', pris: '~6,09 kr/kWh' }, { natverk: 'circle k', pris: pris }] })
+  : new Promise(() => {});
+
+test('Circle K-priset följer nattrutinens lista', async () => {
+  const ctx = createEnv({ fetchHandler: laddprisSvar('~7,19 kr/kWh') });
+  ctx.bcHamtaLaddpriser();
+  await tick();
+  assert.ok(ctx.fetchLog.some(u => u.endsWith('/api/laddpriser')));
+  assert.equal(ctx.BC_LADDPRIS.dc400.kr, 7.19);
+  ctx.bcIsElectric = true;
+  ctx.bcSelectChargeMode('fast');
+  assert.equal(ctx.els['bc-price'].value, '7.19');
+});
+
+test('ett orimligt eller trasigt Circle K-pris lämnar reserven', async () => {
+  for (const pris of ['~0,50 kr/kWh', '~25 kr/kWh', 'Gratis', '6,69 kr']) {
+    const ctx = createEnv({ fetchHandler: laddprisSvar(pris) });
+    ctx.bcHamtaLaddpriser();
+    await tick();
+    assert.equal(ctx.BC_LADDPRIS.dc400.kr, 6.69, pris);
+  }
+});
+
+// Nätverksvalet under ⚡ Snabbladdare: riktiga priser ur samma lista, abonnemang som eget val
+const natverkSvar = (url) => url.indexOf('/api/laddpriser') !== -1
+  ? jsonResponse({ priser: [
+      { natverk: 'circle k', pris: '~6,69 kr/kWh', kontrollerad: '2026-12-14' },
+      { natverk: 'circlek', pris: '~6,69 kr/kWh', kontrollerad: '2026-12-14' },
+      { natverk: 'ikea', pris: 'Gratis (för kunder)', kontrollerad: '2026-12-14' },
+      { natverk: 'recharge', pris: '~6,49 kr/kWh', kontrollerad: '2026-12-21',
+        abonnemang: { namn: 'Recharge Move', pris: '~4,49 kr/kWh', manad: 79 } }] })
+  : new Promise(() => {});
+
+test('nätverkslistan får riktiga priser och Recharge Move som eget val', async () => {
+  const ctx = createEnv({ fetchHandler: natverkSvar });
+  ctx.bcHamtaLaddpriser();
+  await tick();
+  const namn = ctx.bcNatverk.map(n => n.namn + ' ' + n.kr + (n.manad ? '+' + n.manad : ''));
+  assert.equal(namn.join(' | '), 'Circle K 6.69 | Recharge 6.49 | Recharge Move 4.49+79'); // circlek och gratis bort
+});
+
+test('att välja Recharge Move sätter priset och säger när abonnemanget lönar sig', async () => {
+  const ctx = createEnv({ fetchHandler: natverkSvar });
+  ctx.bcHamtaLaddpriser();
+  await tick();
+  ctx.bcIsElectric = true;
+  ctx.bcSelectChargeMode('fast');
+  ctx.bcValjNatverk(2);
+  assert.equal(ctx.els['bc-price'].value, '4.49');
+  assert.match(ctx.els['bc-priceHint'].textContent, /79 kr\/mån/);
+  assert.match(ctx.els['bc-priceHint'].textContent, /mer än 40 kWh i månaden/);   // 79 / (6,49 - 4,49)
+  assert.match(ctx.els['bc-chipFast'].textContent, /Recharge Move ~4,49/);
+  assert.match(ctx.els['bc-srcBadge'].innerHTML, /NÄTVERKETS EGET PRIS/);
+  assert.equal(ctx.els['bc-natverkVal'].value, '2');
 });
 
 test('snabbladdarpriset byts direkt, även när servern inte hunnit svara', () => {
@@ -678,7 +736,7 @@ test('snabbladdarpriset byts direkt, även när servern inte hunnit svara', () =
   ctx.bcIsElectric = true;
   ctx.els['bc-price'].value = '3.24';
   ctx.bcSelectChargeMode('fast');
-  assert.equal(ctx.els['bc-price'].value, '5.89');
+  assert.equal(ctx.els['bc-price'].value, '6.69');
   assert.match(ctx.els['bc-priceHint'].textContent, /hämtar priset närmast dig/);
 });
 
