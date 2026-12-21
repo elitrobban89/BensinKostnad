@@ -943,3 +943,27 @@ test('bcDoCalculate räknar kostnad, CO₂ och returresa rätt', async () => {
   assert.ok(ctx.els['bc-results'].classList.contains('show'));
   assert.ok(ctx.els['bc-shareRow'], 'dela-knappen renderas');
 });
+
+test('bcHittaBil hittar raden i bil-listan som en vektorträff från CarAdvice motsvarar', () => {
+  const ctx = createEnv();
+  ctx.bcApplyEvData([
+    { carName: 'Kia EV9', kwhPerMil: 2.2 },
+    { carName: 'MG4 Long Range', kwhPerMil: 1.3 }
+  ]);
+  ctx.bcApplyIceData([
+    { carName: 'Volkswagen Golf 2.0 TDI', literPerMil: 0.48, fuel: 'diesel' },
+    { carName: 'Toyota Corolla 1.8 Hybrid', literPerMil: 0.45, fuel: 'hybrid' }
+  ]);
+  const ev9 = ctx.bcHittaBil('Kia EV9', 'elbil');
+  assert.equal(ev9.brand, 'Kia');
+  assert.equal(ev9.model, 'EV9 (el)');
+  assert.equal(ev9.bransle, 'electric');
+  assert.equal(ctx.bcHittaBil('MG4 Long Range', 'elbil').model, 'MG4 Long Range (el)');
+  const golf = ctx.bcHittaBil('Volkswagen Golf 2.0 TDI', 'diesel');
+  assert.equal(golf.model, 'Golf 2.0 TDI (diesel)');
+  assert.equal(golf.bransle, 'diesel');
+  assert.equal(ctx.bcHittaBil('Toyota Corolla 1.8 Hybrid', 'hybrid').bransle, 'petrol');
+  // Fel drivmedel eller okänd bil ger ingen träff i stället för en gissning
+  assert.equal(ctx.bcHittaBil('Kia EV9', 'diesel'), null);
+  assert.equal(ctx.bcHittaBil('Finns Inte 3000', 'bensin'), null);
+});
