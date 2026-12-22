@@ -1304,6 +1304,11 @@ test('årsläget räknar på mil per år utan resa, och resan står kvar när ma
   assert.equal(ctx.bcLastMil, 500);
   assert.equal(Math.round(ctx.bcLastCost), 5175);          // 500 x 0,69 x 15
   assert.match(ctx.bcBuildShareUrl(), /ar=500/);
+  await tick();
+  assert.match(normSp(ctx.els['bc-arSvar'].innerHTML), /Om du skulle byta till elbil, exempel:<\/b> Med en MG5 EV Long Range skulle du spara <strong>775 kr om året/);
+  ctx.bcValjBil2(ctx.bcSokBilar('MG5 Long Range', 1)[0]);
+  await tick();
+  assert.match(ctx.els['bc-arSvar'].innerHTML, /byta till elbil:<\/b>/);   // eget val är inget exempel
   assert.match(normSp((await ctx.bcChattSvar('jämför med en mg5')).text), /sparat 775 kr om året/);
   ctx.els['bc-km'].value = '40';
   ctx.bcSattLage(false);
