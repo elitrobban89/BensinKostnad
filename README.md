@@ -22,7 +22,7 @@ En interaktiv webbkalkylator för att beräkna resekostnaden för bensin-, diese
 - **Automatisk bränsleprishämtning** — hämtar aktuellt bensin/dieselpris från [globalpetrolprices.com](https://www.globalpetrolprices.com/Sweden/) via Bilresa-backend; cachas 6 timmar i localStorage
 - **Automatiskt elpris** — spotpriset hämtas från [elprisetjustnu.se](https://www.elprisetjustnu.se) för rätt elområde (SE1–SE4 väljs via GPS-latitud); fältet fylls med ett uppskattat hemmaladdningspris (spot × 1,25 moms + schablon 1,25 kr för energiskatt, nätavgift och påslag), cachas 1 timme. Hinten visar hur priset räknas fram och tipsar om **billigaste kommande laddtimmen**, med dag och i samma slags pris (inkl. moms, elnät och skatt) (även över dygnsgränsen när morgondagens priser publicerats) när den är >10 % billigare än nu
 - **Glödande källbadges** — pulserande LIVE-badge under prisfältet visar datakällan (grön för globalpetrolprices, violett för elprisetjustnu, bärnsten för reservpris); respekterar `prefers-reduced-motion`
-- **Laddningsval-chips** — i elläget väljs 🏠 Hemmaladdning (spotbaserat) eller ⚡ Snabbladdare, plus länk till [elbilsladdning-appen](https://elitrobban.se/elbilsladdning/) för operatörspriser. Snabbladdarpriset hämtas från Elbilsladdning-backendens `GET /api/charging-price`: med position (GPS/vald startort) priset hos **närmaste DC-station med känd operatör** — hinten visar operatör och avstånd, badgen säger NÄRMASTE SNABBLADDARE — annars riksgenomsnittet av operatörstabellen. Konstanten `BC_EL_FAST_AVG` (4,75 kr/kWh) är sista reserv vid nätverksfel; 30 min localStorage-cache per position
+- **Laddningsval-chips** — i elläget är 🔌 Publik laddare (5 kr/kWh) förvald sedan 2026-12-22, även i chatten och jämförelserna. Man kan byta till 🏠 Ladda hemma (spotbaserat) eller ⚡ Snabbladdare, plus länk till [elbilsladdning-appen](https://elitrobban.se/elbilsladdning/) för operatörspriser. Snabbladdarpriset hämtas från Elbilsladdning-backendens `GET /api/charging-price`: med position (GPS/vald startort) priset hos **närmaste DC-station med känd operatör** — hinten visar operatör och avstånd, badgen säger NÄRMASTE SNABBLADDARE — annars riksgenomsnittet av operatörstabellen. Konstanten `BC_EL_FAST_AVG` (4,75 kr/kWh) är sista reserv vid nätverksfel; 30 min localStorage-cache per position
 - **Bränslejämförelse** — under resultatet visas vad samma resa kostar med de andra drivmedlen, på bil nummer 2 om en är vald (annars riktiga referensbilar, `BC_CMP_REF`: Skoda Kamiq 1.0 TSI 110 hk DSG, VW Golf 2.0 TDI 115 hk och MG5 EV Long Range, märkta "Exempel:"). Elraderna är hemmaladdning, publik laddare 5 kr, Circle K 400 kW och Recharge Move med månadsavgiften utskriven, med aktuella priser och billigare/dyrare-badge i procent
 - **Tillval sist i resultatet** (2026-12-20, `#bc-mer`) — dela kostnaden, pendling och Skatteverkets milersättning ligger bakom en liten knapp allra sist. Uträkningen är sedan 2026-12-22 hopfälld direkt under siffrorna (`#bc-steg`). Jämförelsen med andra drivmedel har en egen rad i full bredd, med dela-knappen under
 - **Välj laddnätverk med riktiga priser** (2026-12-21, `bcRitaNatverk`) — under ⚡ Snabbladdare finns listan Laddnätverk med nätverken ur nattrutinens prislista (`GET /api/laddpriser` hos CarAdvice): IONITY, Allego, Mer, Circle K, Recharge, Eviny, E.ON och Lidl. Abonnemang som **Recharge Move** (4,49 kr/kWh + 79 kr/mån) är ett eget val, med hur mycket man måste ladda i månaden för att det ska löna sig. Circle K:s jämförelsepris kommer ur samma lista (6,69 kr/kWh, reserv om listan inte svarar); priser utanför 1–15 kr/kWh avvisas
@@ -81,7 +81,7 @@ Automatlådsvarianter (DSG, DCT, EAT8, EDC, CVT) finns inkluderade för alla pop
 | `src/hemssida-effekter-wpcode.js` | Effekt-snippet för startsidan |
 | `server.js` | Node.js/Express backend — bränsle- och elpris-API + serverar kalkylatorfrontenden (`/bensinkostnad.js`) |
 | `server.test.js` | Backend-testsvit (30 tester) |
-| `frontend.test.js` | Frontend-testsvit — kör kalkylator-JS:et i DOM-stubbad vm-kontext (74 tester) |
+| `frontend.test.js` | Frontend-testsvit — kör kalkylator-JS:et i DOM-stubbad vm-kontext (75 tester) |
 | `.github/workflows/node.yml` | CI: syntaxkontroll + testsvit på varje push |
 | `package.json` | Node.js-beroenden |
 | `Dockerfile` | Docker-konfiguration för Render.com |
@@ -146,7 +146,7 @@ docker run -p 3000:3000 bilresa-server
 
 ## Tester & CI
 
-104 tester med Nodes inbyggda testrunner — inga extra beroenden.
+105 tester med Nodes inbyggda testrunner — inga extra beroenden.
 
 **Backend (`server.test.js`, 30 st):**
 
@@ -158,7 +158,7 @@ docker run -p 3000:3000 bilresa-server
 - **`/health`** — status OK + CORS-headern; versionerna splashen läser (Node 26, Express 5); `priceCache` rapporterar `cold` före och `warm` efter en lyckad prishämtning
 - **`warmUpCache`** — förvärmningen fyller cachen vid start så första anropet svarar direkt; fel sväljs så servern startar ändå; omvärmningsintervallet rymmer minst två försök per TTL-fönster så ett enstaka hämtningsfel inte ger falskt cold-larm
 
-**Frontend (`frontend.test.js`, 74 st):** kör `bensinkostnad-wpcode.js` i en DOM-stubbad vm-kontext —
+**Frontend (`frontend.test.js`, 75 st):** kör `bensinkostnad-wpcode.js` i en DOM-stubbad vm-kontext —
 
 - **Elzoner** — latitud → SE1–SE4 (Kiruna/Umeå/Sundsvall/Gävle/Stockholm/Malmö), null → SE3
 - **CO₂** — faktor per bränsleläge; rutan skapas med rätt enhetsetikett (elmix/förbränning)

@@ -317,7 +317,7 @@ test('bcRenderComparison visar alternativen med kostnad och CO2', async () => {
       ? jsonResponse({ zone: 'SE3', spot: 1.04 })
       : jsonResponse({ bensin95: 14.87, diesel: 16.87 })
   });
-  ctx.bcIsElectric = true; ctx.bcIsDiesel = false;
+  ctx.bcIsElectric = true; ctx.bcIsDiesel = false; ctx.bcLaddval = 'home';
   ctx.bcRenderComparison(30, 130); // 30 mil, elbilskostnad 130 kr
   await tick();
   const html = ctx.els['bc-compare'].innerHTML;
@@ -357,10 +357,10 @@ test('bcRenderComparison markerar billigare alternativ med grön badge', async (
   const html = ctx.els['bc-compare'].innerHTML;
   assert.match(html, /MG5 EV Long Range \(hemmaladdning\)/);
   assert.match(html, /cheaper/); // elbilen är billigare → grön badge
-  // ...och billigaste raden lyfts fram. Hemmaladdning slar bade publik 11 kW och DC.
+  // ...och billigaste raden lyfts fram. Hemmaladdning och medlemspris har inte alla.
   const best = html.split(' best">')[1] || '';
   assert.ok(html.includes(' best">'));
-  assert.ok(best.includes('MG5 EV Long Range (hemmaladdning)'));
+  assert.ok(best.includes('MG5 EV Long Range (publik laddare)'));
 });
 
 // ── Bränslelägesbyte ─────────────────────────────────────────────
@@ -1103,8 +1103,8 @@ test('chatten räknar samma resa med MG5 och Tesla direkt, på bilarnas egen fö
   assert.match(t, /MG5 EV Standard Range/);
   assert.match(t, /Tesla Model 3\*\*\n40,0 mil × 1,29 kWh\/mil = 51,6 kWh/);
   assert.match(t, /51,6 × 2,55 kr\/kWh = \*\*132 kr\*\*/);
-  assert.match(t, /Med Tesla Model 3 hade du sparat 282 kr med hemmaladdning/);
-  assert.match(t, /Vid publik laddare \(5,00 kr\/kWh\) hade du sparat 156 kr/);
+  assert.match(t, /Med Tesla Model 3 hade du sparat 156 kr med publik laddare \(5,00 kr\/kWh\)/);
+  assert.match(t, /Med hemmaladdning \(2,55 kr\/kWh\) hade du sparat 282 kr/);
   assert.ok(!ctx.fetchLog.some(u => u.includes('/api/chat')), 'räknas utan språkmodell');
 });
 
@@ -1197,10 +1197,10 @@ test('bubblan räknar vad en elbil hade sparat på just den här resan', async (
   const ctx = kamiqResa();                                // 414 kr
   const s = await ctx.bcSmygInnehall();
   assert.equal(s.bil.namn, 'MG5 EV Long Range');
-  assert.equal(s.hur, 'hemmaladdning');
-  assert.equal(s.spar, 414 - 180);                         // 40 x 1,76 x 2,55 = 180
+  assert.equal(s.hur, 'publik laddare');
+  assert.equal(s.spar, 414 - 352);                         // 40 x 1,76 x 5,00 = 352
   ctx.bcValjBil2(ctx.bcSokBilar('tesla model 3', 1)[0]);
-  assert.equal((await ctx.bcSmygInnehall()).spar, 414 - 132);
+  assert.equal((await ctx.bcSmygInnehall()).spar, 414 - 258);
 });
 
 test('ETS2-tipset räknar på resans liter och länkar till elbilsappen', async () => {
@@ -1211,4 +1211,17 @@ test('ETS2-tipset räknar på resans liter och länkar till elbilsappen', async 
   assert.match(svar.html, /elitrobban\.se\/elbilsladdning/);
   assert.match((await ctx.bcChattSvar('finns det något elbilsbidrag?')).html, /elbilsbidrag med mera i elbilsappen/);
   assert.equal((await ctx.bcChattSvar('samma resa med en mg5')).tipsa, true);
+});
+
+test('publik laddare är förvald i elläget, hemmaladdning går att välja', async () => {
+  const ctx = createEnv({ fetchHandler: PRISER });
+  ctx.bcSetFuelMode('electric');
+  await tick();
+  assert.equal(ctx.els['bc-price'].value, '5.00');
+  assert.match(ctx.els['bc-priceHint'].textContent, /ChargeNode vid Kungsmässan/);
+  assert.ok(ctx.els['bc-chipPublik'].classList.contains('active'));
+  ctx.bcSelectChargeMode('home');
+  await tick();
+  assert.equal(ctx.els['bc-price'].value, '2.55');
+  assert.ok(!ctx.els['bc-chipPublik'].classList.contains('active'));
 });
