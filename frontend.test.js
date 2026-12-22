@@ -1115,7 +1115,7 @@ test('utan resa frågar chatten vilken Kamiq och räknar sedan', async () => {
   const nasta = await svar.valj(svar.bilar.find(b => b.cons === 0.69));
   assert.equal(ctx.els['bc-cons'].value, 0.69);
   assert.equal(ctx.bcBil2.namn, 'Tesla Model 3');
-  assert.match(nasta.text, /Bil nummer 2 är Tesla Model 3/);
+  assert.match(normSp(nasta.text), /1 000 mil om året[^]*Tesla Model 3[^]*sparat [\d ]+ kr om året/);   // ingen resa: per år
 });
 
 test('sparad beräkning ligger kvar i tio minuter och jämförs med nästa bil', async () => {
@@ -1309,4 +1309,38 @@ test('årsläget räknar på mil per år utan resa, och resan står kvar när ma
   ctx.bcSattLage(false);
   assert.equal(ctx.bcInStracka().mil, 80);
   assert.doesNotMatch(ctx.bcBuildShareUrl(), /ar=/);
+});
+
+test('chatten förstår "har kamiq, byter till mg5, kör 500 mil per år" utan vald bil', async () => {
+  const ctx = kamiqResa(false);
+  const egen = t => { const b = ctx.bcChattEgenBil(t, ctx.bcNuvarandeBil()); return b && b.namn; };
+  const mening = 'har skoda kamiq bensin byter till mg5 long range kör 500mil per år.';
+  assert.equal(egen(mening), 'Skoda Kamiq 1.0 TSI 110 hk DSG');
+  assert.equal(egen('om jag hade haft en mg5 i stället, 500 mil per år'), null);
+  assert.equal(ctx.bcSnabbfraga().text, 'Har Skoda Kamiq 1.0 TSI 110 hk DSG, byter till MG5 EV Long Range, kör 500 mil per år');
+  const med = kamiqResa();                                 // Kamiqen står redan i kalkylatorn
+  assert.equal(med.bcSnabbfraga().text, 'Byter till MG5 EV Long Range, kör 500 mil per år');
+  for (const t of [mening, med.bcSnabbfraga().text])
+    assert.match(normSp((await med.bcChattSvar(t)).text), /sparat 775 kr om året med publik laddare/);
+});
+
+test('chatten känner till bilen i kalkylatorn och bil nummer 2, också utan uträknad resa', async () => {
+  const ctx = kamiqResa(false);
+  assert.equal(ctx.bcChattVet(), '');
+  ctx.els['bc-brand'].value = 'Skoda';
+  ctx.els['bc-model'].value = 'Kamiq 1.0 TSI 110 hk DSG';
+  ctx.els['bc-cons'].value = '0.69';
+  ctx.els['bc-price'].value = '';                          // priset har inte hunnit komma
+  assert.match(ctx.bcChattVet(), /Du kör <strong>Skoda Kamiq/);
+  assert.match((await ctx.bcChattSvar('jämför')).text, /Du kör Skoda Kamiq.*Vilken bil vill du jämföra med/);
+  ctx.els['bc-tvaInput'] = { value: 'mg5 long range' };   // skrivet men inte valt i listan
+  await ctx.bcChattForbered();
+  assert.equal(ctx.bcBil2.namn, 'MG5 EV Long Range');
+  assert.ok(parseFloat(ctx.els['bc-price'].value) > 0);
+  assert.match(ctx.bcChattVet(), /och jämför med <strong>MG5 EV Long Range/);
+  assert.match(await ctx.bcChattKontext(), /Besökarens bil: Skoda Kamiq.*Jämför med: MG5/);
+  ctx.els['bc-price'].value = '15.00';
+  ctx.bcArMil = 500;
+  for (const t of ['jämför', 'vad sparar jag?'])
+    assert.match(normSp((await ctx.bcChattSvar(t)).text), /500 mil om året[^]*sparat 775 kr om året/);
 });
