@@ -324,11 +324,13 @@ test('bcRenderComparison visar alternativen med kostnad och CO2', async () => {
   assert.match(html, /Exempel: Skoda Kamiq 1\.0 TSI 110 hk DSG/);
   assert.match(html, /Exempel: Volkswagen Golf 2\.0 TDI 115 hk/);
   // Aktuellt lage visas inte - men BARA hemmaladdningsraden ar det aktuella laget.
-  assert.ok(!html.includes('(hemmaladdning)'));
+  assert.ok(!html.includes('Hemmaladdning'));
   // De publika laddpriserna star kvar aven for en elbilsforare: skillnaden mellan att
   // ladda hemma och vid en stolpe ar hela poangen med raderna.
-  assert.ok(html.includes('Exempel: MG5 EV Long Range (publik laddare)'));
-  assert.ok(html.includes('Exempel: MG5 EV Long Range (snabbladdning Circle K 400 kW)'));
+  // Elbilen står en gång, som rubrik över sina laddsätt.
+  assert.equal(html.split('Exempel: MG5 EV Long Range').length, 2);
+  assert.ok(html.includes('Publik laddare'));
+  assert.ok(html.includes('Snabbladdning Circle K 400 kW'));
   assert.match(html, /308 kr/);       // 30 x 0,69 x 14,87
   assert.match(html, /263 kr/);       // 30 x 0,52 x 16,87
   assert.match(html, /5,00 kr\/kWh, t\.ex\. ChargeNode vid Kungsmässan/);
@@ -342,7 +344,7 @@ test('bcRenderComparison visar alternativen med kostnad och CO2', async () => {
   assert.match(html, /inte livscykel/);
   // INGEN rad markeras har: elbilen kostar 130 kr och alla alternativ ar dyrare. En gron
   // 'bast'-markering bredvid en rod '+86 % dyrare'-badge vore tva motsatta besked.
-  assert.ok(!html.includes(' best">'));
+  assert.ok(!html.includes(' best"'));
 });
 
 test('bcRenderComparison markerar billigare alternativ med grön badge', async () => {
@@ -355,12 +357,12 @@ test('bcRenderComparison markerar billigare alternativ med grön badge', async (
   ctx.bcRenderComparison(30, 335);
   await tick();
   const html = ctx.els['bc-compare'].innerHTML;
-  assert.match(html, /MG5 EV Long Range \(hemmaladdning\)/);
+  assert.match(html, /MG5 EV Long Range[^]*Hemmaladdning/);
   assert.match(html, /cheaper/); // elbilen är billigare → grön badge
   // ...och billigaste raden lyfts fram. Hemmaladdning och medlemspris har inte alla.
-  const best = html.split(' best">')[1] || '';
-  assert.ok(html.includes(' best">'));
-  assert.ok(best.includes('MG5 EV Long Range (publik laddare)'));
+  const best = (html.split(' best"')[1] || '').split('bc-cmp-row')[0];
+  assert.match(best, /Publik laddare.*Billigast utan hemmaladdning och medlemskap/);
+  assert.match(html, /335 kr<\/span><span class="bc-cmp-diff same">din bil i dag/);   // måttstocken överst
 });
 
 // ── Bränslelägesbyte ─────────────────────────────────────────────
@@ -1148,8 +1150,7 @@ test('andra drivmedel räknas på bil nummer 2 i stället för ett snitt', async
   ctx.bcValjBil2(ctx.bcSokBilar('tesla model 3', 1)[0]);
   await tick();
   const html = ctx.els['bc-compare'].innerHTML;
-  assert.match(html, /Tesla Model 3 \(publik laddare\)/);
-  assert.match(html, /1,29 kWh\/mil \(snitt 1,70\) × 5,00 kr\/kWh/);
+  assert.match(html, /<strong>Tesla Model 3<\/strong><span>1,29 kWh\/mil \(snitt 1,70\)/);
 });
 
 test('öppna frågor går till språkmodellen med den färdiga beräkningen', async () => {
@@ -1187,8 +1188,7 @@ test('en Kamiq jämförs med MG5 som exempel utan att man väljer bil, inte med 
   const ctx = kamiqResa();                                // 40 mil, 414 kr
   await tick();
   const html = ctx.els['bc-compare'].innerHTML;
-  assert.match(html, /Exempel: MG5 EV Long Range \(hemmaladdning\)/);
-  assert.match(html, /1,76 kWh\/mil \(snitt 1,70\) × 5,00 kr\/kWh/);
+  assert.match(html, /Exempel: MG5 EV Long Range<\/strong><span>1,76 kWh\/mil \(snitt 1,70\)/);
   assert.match(html, /352 kr/);                            // 40 x 1,76 x 5,00
   assert.match(html, /0,52 l\/10km \(snitt 0,60\) × 20,00 kr\/l/);
 });
@@ -1348,4 +1348,17 @@ test('chatten känner till bilen i kalkylatorn och bil nummer 2, också utan utr
   ctx.bcArMil = 500;
   for (const t of ['jämför', 'vad sparar jag?'])
     assert.match(normSp((await ctx.bcChattSvar(t)).text), /500 mil om året[^]*sparat 775 kr om året/);
+});
+
+test('Så räknade vi visar stegen i följd och snabbvalen vad bilarna hade kostat på resan', async () => {
+  const ctx = kamiqResa();                                 // 40 mil x 0,69 x 15 = 414 kr
+  await tick(); await tick();
+  const flode = normSp(ctx.els['bc-flode'].innerHTML.replace(/<[^>]+>/g, ' ').replace(/ +/g, ' '));
+  assert.match(flode, /Sträcka 40,00 mil 400 km.*Bränsle 27,60 liter × 0,69 l\/10km.*Kostnad 414,00 kr × 15,00 kr\/l.*Per mil 10,35 kr ÷ 40,00 mil/);
+  const val = ctx.els['bc-tvaTips'].children.map(b => normSp(b.innerHTML.replace(/<[^>]+>/g, ' ')));
+  assert.equal(val.length, 3);
+  assert.match(val[0], /MG5 EV Long Range.*352 kr med publik laddare.*Spara 62 kr/);
+  ctx.bcValjBil2(ctx.bcSokBilar('MG5 Long Range', 1)[0]);
+  await tick();
+  assert.equal(ctx.els['bc-tvaTips'].innerHTML, '');       // vald bil: raderna tar över
 });
