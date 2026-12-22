@@ -1363,3 +1363,20 @@ test('Så räknade vi visar stegen i följd och snabbvalen vad bilarna hade kost
   await tick();
   assert.equal(ctx.els['bc-tvaTips'].innerHTML, '');       // vald bil: raderna tar över
 });
+
+test('kartans rutor skyddar ortnamn från delade länkar, och ett laddstopp går att visa på kartan', () => {
+  const ctx = createEnv();
+  const rutor = [], vyer = [];
+  const nal = () => ({ addTo() { return this; }, bindPopup(h) { rutor.push(h); return this; }, getLatLng: () => [58.7, 13.8], openPopup() { vyer.push('ruta'); } });
+  ctx.L = { polyline: () => ({}), featureGroup: () => ({ addTo() { return { getBounds() { return {}; } }; } }), divIcon: o => o, marker: nal, Marker: function() {} };
+  ctx.bcMap = { eachLayer() {}, removeLayer() {}, invalidateSize() {}, fitBounds() { vyer.push('hela'); }, setView(p, z) { vyer.push(z); } };
+  ctx.bcShowMapRoute(55.6, 13, 59.3, 18, [[13, 55.6], [18, 59.3]], '<img src=x onerror=alert(1)>', 'Stockholm');
+  assert.ok(rutor[0].includes('&lt;img') && !rutor[0].includes('<img'));
+  ctx.els['bc-map'] = { getBoundingClientRect: () => ({ top: 0, bottom: 100 }) };
+  ctx.innerHeight = 800;
+  ctx.bcRenderChargeStops(STOPS_DATA);
+  assert.match(ctx.els['bc-chargeStops'].innerHTML, /1 laddstopp längs rutten[^]*data-stopp="0"/);
+  ctx.bcVisaStopp(0);
+  assert.deepEqual(vyer, ['hela', 13, 'ruta']);
+  assert.equal(ctx.bcKartaEgen, true);                     // kartan hoppar inte tillbaka av sig själv
+});
