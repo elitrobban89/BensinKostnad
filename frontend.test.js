@@ -1025,3 +1025,14 @@ test('bcHittaBil hittar raden i bil-listan som en vektorträff från CarAdvice m
   assert.equal(ctx.bcHittaBil('Kia EV9', 'diesel'), null);
   assert.equal(ctx.bcHittaBil('Finns Inte 3000', 'bensin'), null);
 });
+
+test('bcRullvinkel: plant i mittfältet, lutar mot kanterna och aldrig mer än fullt', () => {
+  const ctx = createEnv();
+  const v = (topp, botten) => { const r = ctx.bcRullvinkel(topp, botten, 800); return [r.y, r.upp]; };
+  assert.deepEqual(v(200, 600), [0, false]);     // mitt på skärmen
+  assert.deepEqual(v(-500, 700), [0, false]);    // högre än skärmen: plant medan man läser det
+  assert.deepEqual(v(600, 900), [0.5, false]);   // halvvägs in nerifrån
+  assert.deepEqual(v(2000, 2300), [1, false]);
+  assert.deepEqual(v(-300, 140), [0.5, true]);   // halvvägs ut uppåt
+  assert.deepEqual(v(-900, -500), [1, true]);
+});
