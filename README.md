@@ -9,6 +9,8 @@ En interaktiv webbkalkylator för att beräkna resekostnaden för bensin-, diese
 ## Funktioner
 
 - **Chatt som jämför bilar** (2026-12-22, `bcChattSvar`) — "samma resa men med en MG5 eller en Tesla Model 3" ger hela uträkningen direkt. Bilnamn, jämförelse, sparande, priser och milersättning räknas i webbläsaren. Bara öppna frågor går till CarAdvice `POST /api/chat`, med den färdiga beräkningen som underlag, och de drar från samma timpott som bilrådgivningen
+- **Kostnad per år** (2026-12-22, `bcRenderAr`, `bcChattAr`) — rutan "Vad kostar det per år?" under jämförelsen räknar bilarna på den egna körsträckan (reglage eller fält, sparas i webbläsaren). I chatten: "jag kör 500 mil per år", även ihop med ett påhittat bensinpris
+- **Simulera literpriset i chatten** (2026-12-22, `bcTolkaLiterpris`, `bcChattLiterpris`) — "tänk om bensinen går upp till 30:-" eller "ökar med 5 kr" räknar om resan mot MG5:an eller den bil som nämns, och säger vid vilket bensinpris elbilen blir billigare. Snabbknappar för 20, 25, 30 och 40 kr. Priset i kalkylatorn ändras inte
 - **Chatten smyger fram** (2026-12-22, `bcSmygFram`) — när resultatet rullar in glider den gula blixten fram och säger vad resan hade kostat med en elbil. Glöd, ljuskant och gnistor animerar bara transform och opacity och är avstängda vid `prefers-reduced-motion`. Under en uträkning står ett tips om ETS2 (2028, samma tal som i elbilsappen: `BC_ETS2_KR`) med länk till elbilsappen
 - **Jämför två bilar på samma resa** (2026-12-22, `bcRenderTva`) — bil nummer 2 skrivs in under resultatet. Varje bil räknas på sin egen förbrukning, och en elbil visas både med hemmaladdning och vid publik laddare (5,00 kr/kWh, `BC_LADDPRIS.ac11`)
 - **Spara beräkningen i 10 minuter** (2026-12-22, `bcSparaBerakning`) — ligger i webbläsarens localStorage, överlever en omladdning och blir den bil som nästa bil jämförs mot
@@ -81,7 +83,7 @@ Automatlådsvarianter (DSG, DCT, EAT8, EDC, CVT) finns inkluderade för alla pop
 | `src/hemssida-effekter-wpcode.js` | Effekt-snippet för startsidan |
 | `server.js` | Node.js/Express backend — bränsle- och elpris-API + serverar kalkylatorfrontenden (`/bensinkostnad.js`) |
 | `server.test.js` | Backend-testsvit (30 tester) |
-| `frontend.test.js` | Frontend-testsvit — kör kalkylator-JS:et i DOM-stubbad vm-kontext (75 tester) |
+| `frontend.test.js` | Frontend-testsvit — kör kalkylator-JS:et i DOM-stubbad vm-kontext (79 tester) |
 | `.github/workflows/node.yml` | CI: syntaxkontroll + testsvit på varje push |
 | `package.json` | Node.js-beroenden |
 | `Dockerfile` | Docker-konfiguration för Render.com |
@@ -146,7 +148,7 @@ docker run -p 3000:3000 bilresa-server
 
 ## Tester & CI
 
-105 tester med Nodes inbyggda testrunner — inga extra beroenden.
+109 tester med Nodes inbyggda testrunner — inga extra beroenden.
 
 **Backend (`server.test.js`, 30 st):**
 
@@ -158,7 +160,7 @@ docker run -p 3000:3000 bilresa-server
 - **`/health`** — status OK + CORS-headern; versionerna splashen läser (Node 26, Express 5); `priceCache` rapporterar `cold` före och `warm` efter en lyckad prishämtning
 - **`warmUpCache`** — förvärmningen fyller cachen vid start så första anropet svarar direkt; fel sväljs så servern startar ändå; omvärmningsintervallet rymmer minst två försök per TTL-fönster så ett enstaka hämtningsfel inte ger falskt cold-larm
 
-**Frontend (`frontend.test.js`, 75 st):** kör `bensinkostnad-wpcode.js` i en DOM-stubbad vm-kontext —
+**Frontend (`frontend.test.js`, 79 st):** kör `bensinkostnad-wpcode.js` i en DOM-stubbad vm-kontext —
 
 - **Elzoner** — latitud → SE1–SE4 (Kiruna/Umeå/Sundsvall/Gävle/Stockholm/Malmö), null → SE3
 - **CO₂** — faktor per bränsleläge; rutan skapas med rätt enhetsetikett (elmix/förbränning)

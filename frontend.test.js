@@ -1208,7 +1208,7 @@ test('ETS2-tipset räknar på resans liter och länkar till elbilsappen', async 
   const svar = await ctx.bcChattSvar('vad händer med bensinen när ETS2 införs?');
   assert.match(svar.html, /börjar 2028/);
   assert.match(svar.html, /ungefär 31 kr mer/);            // 27,6 liter x 1,11
-  assert.match(svar.html, /elitrobban\.se\/elbilsladdning/);
+  assert.match(svar.html, /elitrobban\.se\/elbilsladdning\/#byta-till-elbil/);
   assert.match((await ctx.bcChattSvar('finns det något elbilsbidrag?')).html, /elbilsbidrag med mera i elbilsappen/);
   assert.equal((await ctx.bcChattSvar('samma resa med en mg5')).tipsa, true);
 });
@@ -1224,4 +1224,56 @@ test('publik laddare är förvald i elläget, hemmaladdning går att välja', as
   await tick();
   assert.equal(ctx.els['bc-price'].value, '2.55');
   assert.ok(!ctx.els['bc-chipPublik'].classList.contains('active'));
+});
+
+test('bcTolkaLiterpris förstår nya priser och höjningar, men inte andra tal', () => {
+  const ctx = kamiqResa(false);
+  const kr = t => { const p = ctx.bcTolkaLiterpris(t, 18); return p && p.kr; };
+  assert.equal(kr('tänk om bensinpriset går upp till 30:-'), 30);
+  assert.equal(kr('bensin 30 kr jämför med en mg5'), 30);
+  assert.equal(kr('om bensinen kostar 27,50 och jag hade haft en Model 3'), 27.5);
+  assert.equal(kr('vad händer om bensinen ökar med 5 kr'), 23);
+  assert.equal(kr('om dieseln blir 2 kr dyrare per liter'), 20);
+  assert.equal(kr('om bensinen sjunker med 3 kr'), 15);
+  ['vad kostar bensinen', 'min bensinbil på 40 mil', 'bensin eller el för 5 kr/kWh', 'blir bensinen dyrare till 2028',
+    'samma resa men med en mg5', 'jämför med Golf 1.5 TSI 150 hk bensin'].forEach(t => assert.equal(kr(t), null, t));
+});
+
+test('chatten simulerar bensin för 30 kr mot MG5 utan att röra kalkylatorn', async () => {
+  const ctx = kamiqResa();                                // 27,6 liter
+  for (const fraga of ['tänk om bensinpriset går upp till 30:-', 'bensin 30 kr, jämför med en mg5 long range']) {
+    const svar = await ctx.bcChattSvar(fraga), t = normSp(svar.text);
+    assert.match(t, /= \*\*828 kr\*\*/);                  // 27,6 x 30
+    assert.match(t, /414 kr mer än i dag/);
+    assert.match(t, /Med MG5 EV Long Range hade du sparat 476 kr med publik laddare/);   // 828 - 352
+    assert.match(t, /kostar över 12,75 kr/);               // 1,76 x 5 / 0,69
+    assert.ok(svar.prisknappar.kr.includes(20) && !svar.prisknappar.kr.includes(30));
+  }
+  assert.equal(ctx.els['bc-price'].value, '15.00');
+  assert.equal(ctx.bcBil2, null);
+  assert.match(normSp((await ctx.bcChattSvar('om bensinen kostar 30 kr, jämför med tesla model 3')).text), /Tesla Model 3 hade du sparat 570 kr/);
+});
+
+test('bcTolkaArMil förstår årlig körsträcka men inte resans längd', () => {
+  const ctx = kamiqResa(false);
+  assert.equal(ctx.bcTolkaArMil('säg jag kör bara 500mil/år'), 500);
+  assert.equal(ctx.bcTolkaArMil('jag kör 1 200 mil om året'), 1200);
+  assert.equal(ctx.bcTolkaArMil('årlig körsträcka på 800 mil'), 800);
+  assert.equal(ctx.bcTolkaArMil('en resa på 40 mil'), 0);
+  assert.equal(ctx.bcTolkaArMil('jag kör bensinbil sedan 5 år'), 0);
+});
+
+test('årskostnaden räknas på egen körsträcka, i rutan och i chatten', async () => {
+  const ctx = kamiqResa();
+  const j = await ctx.bcJamforBilar(500);
+  assert.equal(Math.round(j.basKostnad), 5175);           // 500 x 0,69 x 15
+  assert.equal(Math.round(j.lista[1].rader[0].cost), 4400); // MG5: 500 x 1,76 x 5
+  const t = normSp((await ctx.bcChattSvar('jag kör bara 500 mil/år')).text);
+  assert.match(t, /500 mil om året/);
+  assert.match(t, /sparat 775 kr om året med publik laddare/);
+  assert.equal(ctx.store['bc-armil'], '500');
+  const dyr = normSp((await ctx.bcChattSvar('tänk om bensinen kostar 30 kr och jag kör 500 mil per år')).text);
+  assert.match(dyr, /5 175 kr mer än i dag/);
+  assert.match(dyr, /sparat 5 950 kr om året/);           // 10 350 - 4 400
+  assert.equal(ctx.bcLastMil, 40);
 });
