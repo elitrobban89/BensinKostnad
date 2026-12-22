@@ -1216,12 +1216,12 @@ test('ETS2-tipset räknar på resans liter och länkar till elbilsappen', async 
 test('publik laddare är förvald i elläget, hemmaladdning går att välja', async () => {
   const ctx = createEnv({ fetchHandler: PRISER });
   ctx.bcSetFuelMode('electric');
-  await tick();
+  await tick(); await tick(); await tick();
   assert.equal(ctx.els['bc-price'].value, '5.00');
   assert.match(ctx.els['bc-priceHint'].textContent, /ChargeNode vid Kungsmässan/);
   assert.ok(ctx.els['bc-chipPublik'].classList.contains('active'));
   ctx.bcSelectChargeMode('home');
-  await tick();
+  await tick(); await tick(); await tick();
   assert.equal(ctx.els['bc-price'].value, '2.55');
   assert.ok(!ctx.els['bc-chipPublik'].classList.contains('active'));
 });
@@ -1276,4 +1276,17 @@ test('årskostnaden räknas på egen körsträcka, i rutan och i chatten', async
   assert.match(dyr, /5 175 kr mer än i dag/);
   assert.match(dyr, /sparat 5 950 kr om året/);           // 10 350 - 4 400
   assert.equal(ctx.bcLastMil, 40);
+});
+
+test('årsrutan simulerar bensin för 30 kr med 500 mil om året', async () => {
+  const ctx = kamiqResa();
+  const j = await ctx.bcJamforBilar(500, { bransle: 'petrol', kr: 30 });
+  assert.equal(Math.round(j.basKostnad), 10350);           // 500 x 0,69 x 30
+  assert.equal(Math.round(j.lista[1].rader[0].cost), 4400); // elen påverkas inte
+  assert.equal(j.idag, 15);
+  ctx.bcArPris = { bransle: 'petrol', kr: 30 };
+  assert.match(normSp(ctx.bcArSkillnad(j.lista[0].bil, j)), /5 175 kr mer om året än i dag/);
+  assert.equal(ctx.bcArSkillnad(j.lista[1].bil, j), '');
+  assert.equal(Math.round((await ctx.bcJamforBilar(500)).basKostnad), 5175);   // dagens pris igen
+  assert.equal(ctx.els['bc-price'].value, '15.00');
 });
