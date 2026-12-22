@@ -968,8 +968,8 @@ test('bcFetchElPrice visar billigaste kommande timmen när den är >10 % billiga
   ctx.bcIsElectric = true;
   ctx.bcFetchElPrice();
   await tick();
-  assert.match(ctx.els['bc-priceHint'].textContent, /billigast kl \d\d:\d\d/);
-  assert.match(ctx.els['bc-priceHint'].textContent, /0,30 kr\/kWh spot/);
+  assert.match(ctx.els['bc-priceHint'].textContent, /Billigast i dag kl. \d\d:\d\d: 1,63 kr\/kWh/);   // 0,30 x 1,25 + 1,25
+  assert.match(ctx.els['bc-priceHint'].textContent, /Elpris 1,00 \+ moms 0,25 \+ elnät och skatt 1,25 = 2,50 kr\/kWh/);
 });
 
 test('bcFetchElPrice visar ingen billigast-tips när skillnaden är liten', async () => {
@@ -982,7 +982,7 @@ test('bcFetchElPrice visar ingen billigast-tips när skillnaden är liten', asyn
   ctx.bcIsElectric = true;
   ctx.bcFetchElPrice();
   await tick();
-  assert.doesNotMatch(ctx.els['bc-priceHint'].textContent, /billigast kl/);
+  assert.doesNotMatch(ctx.els["bc-priceHint"].textContent, /Billigast/);
 });
 
 // ── bcDoCalculate: hela beräkningskedjan ─────────────────────────
