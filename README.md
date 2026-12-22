@@ -9,6 +9,7 @@ En interaktiv webbkalkylator för att beräkna resekostnaden för bensin-, diese
 ## Funktioner
 
 - **Chatt som jämför bilar** (2026-12-22, `bcChattSvar`) — "samma resa men med en MG5 eller en Tesla Model 3" ger hela uträkningen direkt. Bilnamn, jämförelse, sparande, priser och milersättning räknas i webbläsaren. Bara öppna frågor går till CarAdvice `POST /api/chat`, med den färdiga beräkningen som underlag, och de drar från samma timpott som bilrådgivningen
+- **Chatten smyger fram** (2026-12-22, `bcSmygFram`) — när resultatet rullar in glider den gula blixten fram och säger vad resan hade kostat med en elbil. Glöd, ljuskant och gnistor animerar bara transform och opacity och är avstängda vid `prefers-reduced-motion`. Under en uträkning står ett tips om ETS2 (2028, samma tal som i elbilsappen: `BC_ETS2_KR`) med länk till elbilsappen
 - **Jämför två bilar på samma resa** (2026-12-22, `bcRenderTva`) — bil nummer 2 skrivs in under resultatet. Varje bil räknas på sin egen förbrukning, och en elbil visas både med hemmaladdning och vid publik laddare (5,00 kr/kWh, `BC_LADDPRIS.ac11`)
 - **Spara beräkningen i 10 minuter** (2026-12-22, `bcSparaBerakning`) — ligger i webbläsarens localStorage, överlever en omladdning och blir den bil som nästa bil jämförs mot
 - **Laddförluster och inga dubbletter** (2026-12-22, `bcApplyEvData`) — CarAdvices elförbrukning är batteri delat med räckvidd. 15 % läggs på för laddförluster, vilket ger tillverkarnas WLTP-värden (MG5 Long Range 1,76, uppgivet 1,75). Samma bil under två namn slås ihop: "MG5 EV Long Range" och "MG5 Long Range" låg båda i listan
@@ -80,7 +81,7 @@ Automatlådsvarianter (DSG, DCT, EAT8, EDC, CVT) finns inkluderade för alla pop
 | `src/hemssida-effekter-wpcode.js` | Effekt-snippet för startsidan |
 | `server.js` | Node.js/Express backend — bränsle- och elpris-API + serverar kalkylatorfrontenden (`/bensinkostnad.js`) |
 | `server.test.js` | Backend-testsvit (30 tester) |
-| `frontend.test.js` | Frontend-testsvit — kör kalkylator-JS:et i DOM-stubbad vm-kontext (72 tester) |
+| `frontend.test.js` | Frontend-testsvit — kör kalkylator-JS:et i DOM-stubbad vm-kontext (74 tester) |
 | `.github/workflows/node.yml` | CI: syntaxkontroll + testsvit på varje push |
 | `package.json` | Node.js-beroenden |
 | `Dockerfile` | Docker-konfiguration för Render.com |
@@ -145,7 +146,7 @@ docker run -p 3000:3000 bilresa-server
 
 ## Tester & CI
 
-102 tester med Nodes inbyggda testrunner — inga extra beroenden.
+104 tester med Nodes inbyggda testrunner — inga extra beroenden.
 
 **Backend (`server.test.js`, 30 st):**
 
@@ -157,7 +158,7 @@ docker run -p 3000:3000 bilresa-server
 - **`/health`** — status OK + CORS-headern; versionerna splashen läser (Node 26, Express 5); `priceCache` rapporterar `cold` före och `warm` efter en lyckad prishämtning
 - **`warmUpCache`** — förvärmningen fyller cachen vid start så första anropet svarar direkt; fel sväljs så servern startar ändå; omvärmningsintervallet rymmer minst två försök per TTL-fönster så ett enstaka hämtningsfel inte ger falskt cold-larm
 
-**Frontend (`frontend.test.js`, 72 st):** kör `bensinkostnad-wpcode.js` i en DOM-stubbad vm-kontext —
+**Frontend (`frontend.test.js`, 74 st):** kör `bensinkostnad-wpcode.js` i en DOM-stubbad vm-kontext —
 
 - **Elzoner** — latitud → SE1–SE4 (Kiruna/Umeå/Sundsvall/Gävle/Stockholm/Malmö), null → SE3
 - **CO₂** — faktor per bränsleläge; rutan skapas med rätt enhetsetikett (elmix/förbränning)

@@ -1192,3 +1192,23 @@ test('en Kamiq jämförs med MG5 som exempel utan att man väljer bil, inte med 
   assert.match(html, /352 kr/);                            // 40 x 1,76 x 5,00
   assert.match(html, /0,52 l\/10km \(snitt 0,60\) × 20,00 kr\/l/);
 });
+
+test('bubblan räknar vad en elbil hade sparat på just den här resan', async () => {
+  const ctx = kamiqResa();                                // 414 kr
+  const s = await ctx.bcSmygInnehall();
+  assert.equal(s.bil.namn, 'MG5 EV Long Range');
+  assert.equal(s.hur, 'hemmaladdning');
+  assert.equal(s.spar, 414 - 180);                         // 40 x 1,76 x 2,55 = 180
+  ctx.bcValjBil2(ctx.bcSokBilar('tesla model 3', 1)[0]);
+  assert.equal((await ctx.bcSmygInnehall()).spar, 414 - 132);
+});
+
+test('ETS2-tipset räknar på resans liter och länkar till elbilsappen', async () => {
+  const ctx = kamiqResa();
+  const svar = await ctx.bcChattSvar('vad händer med bensinen när ETS2 införs?');
+  assert.match(svar.html, /börjar 2028/);
+  assert.match(svar.html, /ungefär 31 kr mer/);            // 27,6 liter x 1,11
+  assert.match(svar.html, /elitrobban\.se\/elbilsladdning/);
+  assert.match((await ctx.bcChattSvar('finns det något elbilsbidrag?')).html, /elbilsbidrag med mera i elbilsappen/);
+  assert.equal((await ctx.bcChattSvar('samma resa med en mg5')).tipsa, true);
+});
