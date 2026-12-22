@@ -1380,3 +1380,17 @@ test('kartans rutor skyddar ortnamn från delade länkar, och ett laddstopp går
   assert.deepEqual(vyer, ['hela', 13, 'ruta']);
   assert.equal(ctx.bcKartaEgen, true);                     // kartan hoppar inte tillbaka av sig själv
 });
+
+test('chattens uträkning visas som kort med besparingen först, och bilnamn skyddas', async () => {
+  const ctx = kamiqResa(false);
+  Object.assign(ctx.els['bc-brand'], { value: 'Skoda' }); ctx.els['bc-model'].value = 'Kamiq 1.0 TSI 110 hk DSG';
+  ctx.els['bc-cons'].value = '0.69'; ctx.els['bc-price'].value = '15.00';
+  ctx.bcArMil = 500;                                       // ingen resa: literpriset räknas på året
+  const svar = await ctx.bcChattSvar('tänk om bensinen kostar 30 kr');
+  const text = normSp(svar.kort.replace(/<[^>]+>/g, ' ').replace(/ +/g, ' '));
+  assert.match(text, /^ ?500 mil per år, bensin för 30,00 kr litern Du sparar med MG5 EV Long Range 5 950 kr om året/);
+  assert.match(text, /500 mil × 0,69 l\/10km = 345,0 liter.*345,0 × 30,00 kr\/l 10 350 kr/);
+  assert.match(text, /I dag kostar bensinen 15,00 kr\. Skoda Kamiq.* blir då 5 175 kr dyrare om året/);
+  const bil = namn => ({ bil: { namn, bransle: 'petrol', cons: 1 }, rader: [{ hur: '', kr: 10, cost: 100 }] });
+  assert.ok(!ctx.bcChattKort('', 10, false, [bil('<img src=x>'), bil('B')]).includes('<img'));
+});
