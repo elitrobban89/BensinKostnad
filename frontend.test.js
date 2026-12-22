@@ -1356,7 +1356,8 @@ test('Så räknade vi visar stegen i följd och snabbvalen vad bilarna hade kost
   const flode = normSp(ctx.els['bc-flode'].innerHTML.replace(/<[^>]+>/g, ' ').replace(/ +/g, ' '));
   assert.match(flode, /Sträcka 40,00 mil 400 km.*Bränsle 27,60 liter × 0,69 l\/10km.*Kostnad 414,00 kr × 15,00 kr\/l.*Per mil 10,35 kr ÷ 40,00 mil/);
   const val = ctx.els['bc-tvaTips'].children.map(b => normSp(b.innerHTML.replace(/<[^>]+>/g, ' ')));
-  assert.equal(val.length, 3);
+  assert.equal(val.length, 4);
+  assert.match(ctx.els['bc-arRader'].innerHTML, /bc-cmp-row din"[^]*bc-cmp-row el best"[^]*MG5 EV Long Range, publik laddare/);   // det som lönar sig lyfts fram
   assert.match(val[0], /MG5 EV Long Range.*352 kr med publik laddare.*Spara 62 kr/);
   ctx.bcValjBil2(ctx.bcSokBilar('MG5 Long Range', 1)[0]);
   await tick();
