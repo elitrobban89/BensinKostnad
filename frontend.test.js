@@ -331,6 +331,7 @@ test('bcRenderComparison visar alternativen med kostnad och CO2', async () => {
   assert.ok(html.includes('Elbil (snabbladdning Circle K 400 kW)'));
   assert.match(html, /335 kr/);       // 30 x 0,75 x 14,87
   assert.match(html, /304 kr/);       // 30 x 0,60 x 16,87
+  assert.match(html, /5,00 kr\/kWh, t\.ex\. ChargeNode vid Kungsmässan/);
   assert.match(html, /255 kr/);       // 30 x 1,70 x 5,00
   assert.match(html, /341 kr/);       // 30 x 1,70 x 6,69
   assert.match(html, /Recharge Move/);
