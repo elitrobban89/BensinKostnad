@@ -204,10 +204,11 @@ test('bcApplyEvData parsar märken, tvåordsmärken och (el)-suffix', () => {
     { carName: 'Land Rover Range Rover Electric', kwhPerMil: 2.2 },
     { carName: 'Tesla Model 3 (el)', kwhPerMil: 1.4 } // redan suffixat — ska inte dubblas
   ]);
-  assert.equal(ctx.BC_CAR_DB['Volkswagen']['ID.7 Pro (el)'], 1.68);
-  assert.equal(ctx.BC_CAR_DB['Alfa Romeo']['Junior Elettrica (el)'], 1.5);
-  assert.equal(ctx.BC_CAR_DB['Land Rover']['Range Rover Electric (el)'], 2.2);
-  assert.equal(ctx.BC_CAR_DB['Tesla']['Model 3 (el)'], 1.4);
+  // 15 % laddförlust läggs på: CarAdvices tal är batteri / räckvidd
+  assert.equal(ctx.BC_CAR_DB['Volkswagen']['ID.7 Pro (el)'], 1.93);
+  assert.equal(ctx.BC_CAR_DB['Alfa Romeo']['Junior Elettrica (el)'], 1.73);
+  assert.equal(ctx.BC_CAR_DB['Land Rover']['Range Rover Electric (el)'], 2.53);
+  assert.equal(ctx.BC_CAR_DB['Tesla']['Model 3 (el)'], 1.61);
 });
 
 test('bcApplyEvData normaliserar MG-modeller med MG-prefix', () => {
@@ -222,8 +223,10 @@ test('bcApplyEvData normaliserar MG-modeller med MG-prefix', () => {
   const mg = Object.keys(ctx.BC_CAR_DB['MG']);
   assert.ok(mg.includes('MG IM5 Long Range (el)'));
   assert.ok(mg.includes('MG ZS EV (el)'));
-  assert.ok(mg.includes('MG4 Long Range (el)'));
-  assert.ok(mg.includes('MG4 XPOWER (el)'));
+  // Samma bilar finns redan i den statiska listan och får inte ligga två gånger
+  assert.ok(!mg.includes('MG4 Long Range (el)'));
+  assert.equal(ctx.BC_CAR_DB['MG']['MG4 EV Long Range 64 kWh (el)'], 1.5);
+  assert.equal(ctx.BC_CAR_DB['MG']['MG4 EV XPOWER AWD (el)'], 1.75);
   assert.ok(mg.includes('MGS5 EV 64 kWh (el)'));
   assert.ok(!mg.some(m => m.indexOf('MG MG') === 0), 'inget dubblerat MG-prefix');
 });
@@ -324,12 +327,15 @@ test('bcRenderComparison visar alternativen med kostnad och CO2', async () => {
   assert.ok(!html.includes('Elbil (hemmaladdning)'));
   // De publika laddpriserna star kvar aven for en elbilsforare: skillnaden mellan att
   // ladda hemma och vid en stolpe ar hela poangen med raderna.
-  assert.ok(html.includes('Elbil (publik laddning 11 kW)'));   // 11 kW ar AC, inte snabbladdning
+  assert.ok(html.includes('Elbil (publik laddare)'));
   assert.ok(html.includes('Elbil (snabbladdning Circle K 400 kW)'));
   assert.match(html, /335 kr/);       // 30 x 0,75 x 14,87
   assert.match(html, /304 kr/);       // 30 x 0,60 x 16,87
-  assert.match(html, /242 kr/);       // 30 x 1,70 x 4,75
+  assert.match(html, /255 kr/);       // 30 x 1,70 x 5,00
   assert.match(html, /341 kr/);       // 30 x 1,70 x 6,69
+  assert.match(html, /Recharge Move/);
+  assert.match(html, /229 kr/);       // 30 x 1,70 x 4,49, utan månadsavgiften
+  assert.match(html, /plus medlemskap 79 kr\/mån/);
   assert.match(html, /53 kg CO/);     // 30 x 0,75 x 2,36
   assert.match(html, /dyrare/);
   assert.match(html, /inte livscykel/);
@@ -892,7 +898,7 @@ test('bcFetchChargeStops hämtar och visar stopp med station, effekt och pris', 
   assert.ok(ctx.fetchLog[0].includes('rangeKm=400'));
   const html = ctx.els['bc-chargeStops'].innerHTML;
   assert.match(html, /Ionity Mariestad/);
-  assert.match(html, /199 km från start/);
+  assert.match(html, /19,9 mil från start/);
   assert.match(html, /350 kW/);
   assert.match(html, /~6,96 kr\/kWh/);
 });
@@ -1016,7 +1022,7 @@ test('bcHittaBil hittar raden i bil-listan som en vektorträff från CarAdvice m
   assert.equal(ev9.brand, 'Kia');
   assert.equal(ev9.model, 'EV9 (el)');
   assert.equal(ev9.bransle, 'electric');
-  assert.equal(ctx.bcHittaBil('MG4 Long Range', 'elbil').model, 'MG4 Long Range (el)');
+  assert.equal(ctx.bcHittaBil('MG4 Long Range', 'elbil').model, 'MG4 EV Long Range 64 kWh (el)');
   const golf = ctx.bcHittaBil('Volkswagen Golf 2.0 TDI', 'diesel');
   assert.equal(golf.model, 'Golf 2.0 TDI (diesel)');
   assert.equal(golf.bransle, 'diesel');
@@ -1035,4 +1041,144 @@ test('bcRullvinkel: plant i mittfältet, lutar mot kanterna och aldrig mer än f
   assert.deepEqual(v(2000, 2300), [1, false]);
   assert.deepEqual(v(-300, 140), [0.5, true]);   // halvvägs ut uppåt
   assert.deepEqual(v(-900, -500), [1, true]);
+});
+
+// ── Jämför två bilar, spara i tio minuter och chatten ────────────
+
+const PRISER = url => url.includes('electricity')
+  ? jsonResponse({ zone: 'SE3', spot: 1.04 })            // hemma: 1,04 x 1,25 + 1,25 = 2,55
+  : jsonResponse({ bensin95: 15.00, diesel: 20.00 });
+
+/** Kamiq 1.0 TSI 110 hk DSG (0,69) på 40 mil till 15 kr/l = 414 kr. */
+function kamiqResa(raknat = true) {
+  const ctx = createEnv({ fetchHandler: PRISER });
+  ctx.store['ca_status'] = 'active';
+  ctx.bcApplyEvData([
+    { carName: 'MG5 Long Range', kwhPerMil: 1.53, rangeKm: 400 },
+    { carName: 'MG5 Standard Range', kwhPerMil: 1.57, rangeKm: 320 },
+    { carName: 'Tesla Model 3', kwhPerMil: 1.12, rangeKm: 534 },
+    { carName: 'Tesla Model 3 RWD (Highland)', kwhPerMil: 1.12, rangeKm: 534 }
+  ]);
+  if (raknat) {
+    ctx.els['bc-brand'].value = 'Skoda';
+    ctx.els['bc-model'].value = 'Kamiq 1.0 TSI 110 hk DSG';
+    ctx.els['bc-cons'].value = '0.69';
+    ctx.els['bc-price'].value = '15.00';
+    ctx.els['bc-km'].value = '40';
+    ctx.bcDoCalculate(0.69, 15);
+  }
+  return ctx;
+}
+
+test('MG5 ligger en gång per variant, med CarAdvices förbrukning och räckvidd', () => {
+  const ctx = kamiqResa(false);
+  const lr = Object.keys(ctx.BC_CAR_DB['MG']).filter(m => /^MG5.*Long Range/.test(m));
+  assert.deepEqual(lr, ['MG5 EV Long Range (el)']);
+  assert.equal(ctx.BC_CAR_DB['MG'][lr[0]], 1.76);        // uppgivet WLTP 17,5 kWh/100 km
+  assert.equal(ctx.BC_EV_RANGE['MG'][lr[0]], 400);
+});
+
+test('bcHittaITexten hittar båda bilarna i en mening och gissar inte på vanliga ord', () => {
+  const ctx = kamiqResa(false);
+  const h = ctx.bcHittaITexten('Jag har en skoda kamiq, jämför med en Tesla Model 3');
+  assert.equal(h.length, 2);
+  assert.ok(h[0].traffar.every(b => /Kamiq/.test(b.namn)));
+  assert.equal(h[0].exakt, null);                          // flera motorer: måste väljas
+  assert.equal(h[1].exakt.namn, 'Tesla Model 3');
+  assert.equal(ctx.bcHittaITexten('kamiq 110 dsg')[0].exakt.cons, 0.69);
+  assert.ok(ctx.bcHittaITexten('i3')[0] === undefined || ctx.bcHittaITexten('i3')[0].traffar.every(b => b.brand === 'BMW'));
+  assert.equal(ctx.bcHittaITexten('vad kostar en resa med bil till Stockholm om jag kör en lång sträcka').length, 0);
+});
+
+test('chatten räknar samma resa med MG5 och Tesla direkt, på bilarnas egen förbrukning', async () => {
+  const ctx = kamiqResa();
+  await tick();
+  const svar = await ctx.bcChattSvar('okej samma resa men med en MG5 eller en Tesla model 3');
+  const t = normSp(svar.text);
+  assert.match(t, /40,0 mil × 0,69 l\/10km = 27,6 liter/);
+  assert.match(t, /\*\*414 kr\*\*/);
+  assert.match(t, /MG5 EV Long Range\*\*\n40,0 mil × 1,76 kWh\/mil = 70,4 kWh/);
+  assert.match(t, /70,4 × 5,00 kr\/kWh = \*\*352 kr\*\*/);
+  assert.match(t, /MG5 EV Standard Range/);
+  assert.match(t, /Tesla Model 3\*\*\n40,0 mil × 1,29 kWh\/mil = 51,6 kWh/);
+  assert.match(t, /51,6 × 2,55 kr\/kWh = \*\*132 kr\*\*/);
+  assert.match(t, /Med Tesla Model 3 hade du sparat 282 kr med hemmaladdning/);
+  assert.match(t, /Vid publik laddare \(5,00 kr\/kWh\) hade du sparat 156 kr/);
+  assert.ok(!ctx.fetchLog.some(u => u.includes('/api/chat')), 'räknas utan språkmodell');
+});
+
+test('utan resa frågar chatten vilken Kamiq och räknar sedan', async () => {
+  const ctx = kamiqResa(false);
+  const svar = await ctx.bcChattSvar('Jag har en Skoda Kamiq, jämför med Tesla Model 3');
+  assert.match(svar.text, /Vilken variant/);
+  const nasta = await svar.valj(svar.bilar.find(b => b.cons === 0.69));
+  assert.equal(ctx.els['bc-cons'].value, 0.69);
+  assert.equal(ctx.bcBil2.namn, 'Tesla Model 3');
+  assert.match(nasta.text, /Bil nummer 2 är Tesla Model 3/);
+});
+
+test('sparad beräkning ligger kvar i tio minuter och jämförs med nästa bil', async () => {
+  const ctx = kamiqResa();
+  assert.match((await ctx.bcChattSvar('spara')).text, /Sparat i 10 minuter: Skoda Kamiq/);
+  // Byt bil i formuläret och räkna samma resa
+  ctx.bcIsElectric = true;
+  ctx.els['bc-brand'].value = 'Tesla'; ctx.els['bc-model'].value = 'Model 3 (el)';
+  ctx.els['bc-cons'].value = '1.29'; ctx.els['bc-price'].value = '2.55';
+  ctx.bcDoCalculate(1.29, 2.55);
+  await tick();
+  assert.match(normSp(ctx.els['bc-tvaText'].textContent), /Med Tesla Model 3 hade du sparat 282 kr/);
+  const o = JSON.parse(ctx.store['bc_sparad_v1']);
+  o.ts = Date.now() - 10 * 60 * 1000 - 1;
+  ctx.store['bc_sparad_v1'] = JSON.stringify(o);
+  assert.equal(ctx.bcLasSparad(), null);
+  assert.equal(ctx.store['bc_sparad_v1'], undefined);
+});
+
+test('att fråga hur mycket man sparar räknas inte som att spara beräkningen', async () => {
+  const ctx = kamiqResa();
+  const svar = await ctx.bcChattSvar('hur mycket hade jag kunnat spara om jag hade haft elbil?');
+  assert.match(svar.text, /Vilken elbil/);
+  assert.equal(ctx.store['bc_sparad_v1'], undefined);
+  assert.match(normSp((await ctx.bcChattSvar('vad säger skatteverket?')).text), /25 kr per mil.*1 000 kr/);
+});
+
+test('andra drivmedel räknas på bil nummer 2 i stället för ett snitt', async () => {
+  const ctx = kamiqResa();
+  ctx.bcValjBil2(ctx.bcSokBilar('tesla model 3', 1)[0]);
+  await tick();
+  const html = ctx.els['bc-compare'].innerHTML;
+  assert.match(html, /Tesla Model 3 \(publik laddare\)/);
+  assert.match(html, /1,29 kWh\/mil × 5,00 kr\/kWh/);
+  assert.ok(!html.includes('1,70'));
+});
+
+test('öppna frågor går till språkmodellen med den färdiga beräkningen', async () => {
+  let kropp;
+  const ctx = kamiqResa();
+  const forra = ctx.fetch;
+  ctx.fetch = (url, o) => url.includes('/api/chat')
+    ? (kropp = JSON.parse(o.body), jsonResponse({ reply: 'Ja.' })) : forra(url);
+  const svar = await ctx.bcChattSvar('är Kamiq en pålitlig bil?');
+  assert.equal(svar.ai, true);
+  assert.match(kropp.context, /Skoda Kamiq 1\.0 TSI 110 hk DSG: 0,69 l\/10km/);
+});
+
+test('prisraden säger vilket pris det är och varifrån det kommer', async () => {
+  const ctx = createEnv({ fetchHandler: () => jsonResponse(
+    { bensin95: 15.39, diesel: 20.74, updated: '2026-12-22', _source: 'globalpetrolprices' }) });
+  ctx.bcFetchFuelPrice();
+  await tick();
+  assert.equal(ctx.els['bc-priceHint'].textContent, 'Bensinpris (95) från globalpetrolprices.com, hämtat 2026-12-22');
+});
+
+test('sträckan visas i en ruta, i mil med kilometer efter', () => {
+  const ctx = createEnv();
+  const ruta = () => ({ style: {}, enhet: {}, classList: { add() {} }, querySelector() { return this.enhet; } });
+  const km = ruta(), mil = ruta();
+  ctx.els['bc-rKm'].closest = () => km;
+  ctx.els['bc-rMil'].closest = () => mil;
+  ctx.bcVisaStracka(5.4);
+  assert.equal(km.style.display, 'none');
+  assert.equal(ctx.els['bc-rMil'].textContent, '5,40');
+  assert.equal(mil.enhet.textContent, 'mil = 54 km');
 });

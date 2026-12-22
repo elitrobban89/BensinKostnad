@@ -8,6 +8,10 @@ En interaktiv webbkalkylator för att beräkna resekostnaden för bensin-, diese
 
 ## Funktioner
 
+- **Chatt som jämför bilar** (2026-12-22, `bcChattSvar`) — "samma resa men med en MG5 eller en Tesla Model 3" ger hela uträkningen direkt. Bilnamn, jämförelse, sparande, priser och milersättning räknas i webbläsaren. Bara öppna frågor går till CarAdvice `POST /api/chat`, med den färdiga beräkningen som underlag, och de drar från samma timpott som bilrådgivningen
+- **Jämför två bilar på samma resa** (2026-12-22, `bcRenderTva`) — bil nummer 2 skrivs in under resultatet. Varje bil räknas på sin egen förbrukning, och en elbil visas både med hemmaladdning och vid publik laddare (5,00 kr/kWh, `BC_LADDPRIS.ac11`)
+- **Spara beräkningen i 10 minuter** (2026-12-22, `bcSparaBerakning`) — ligger i webbläsarens localStorage, överlever en omladdning och blir den bil som nästa bil jämförs mot
+- **Laddförluster och inga dubbletter** (2026-12-22, `bcApplyEvData`) — CarAdvices elförbrukning är batteri delat med räckvidd. 15 % läggs på för laddförluster, vilket ger tillverkarnas WLTP-värden (MG5 Long Range 1,76, uppgivet 1,75). Samma bil under två namn slås ihop: "MG5 EV Long Range" och "MG5 Long Range" låg båda i listan
 - **Aurora bakom kalkylatorn och glaspanel** (2026-09-27) — WordPress-sektionen bakom appen (förut vit) får en mättad aurora i bärnsten, rosa, violett och cyan som driver och skiftar; appens panel blir frostat glas med vandrande färgkant och pulserande färgsken, korten inuti är vita som förut. Första försöket gjorde korten till glas och lades inne i appen — fel yta, och appen var bättre förut
 - **Hela kalkylatorn i en vy, med 3D** (2026-12-20, `bcScen`/`bcSamla`) — från 1000 px ligger sträcka, fordon och pris i tre kolumner på en mörk panel; ytterkolumnerna är vinklade inåt och rätas upp vid hover eller fokus. Resultatet har kartan till vänster och siffrorna till höger. På mobil staplas allt, med resultatrutorna två och två. All CSS injiceras från JS:et, så WordPress-blocket behöver inte klistras om
 - **3D i rullningen på telefonen** (2026-12-21, `bcRullscen`) — under 1000 px lutar korten, kartan och resultatet bakåt (upp till 30°) när de rullar in nerifrån och när de lämnar uppåt, och rätar upp sig i mitten av skärmen. Kortet man skriver i ligger alltid plant, och dolda delar lämnas i fred. Står still vid `prefers-reduced-motion`
@@ -18,8 +22,8 @@ En interaktiv webbkalkylator för att beräkna resekostnaden för bensin-, diese
 - **Automatiskt elpris** — spotpriset hämtas från [elprisetjustnu.se](https://www.elprisetjustnu.se) för rätt elområde (SE1–SE4 väljs via GPS-latitud); fältet fylls med ett uppskattat hemmaladdningspris (spot × 1,25 moms + schablon 1,25 kr för energiskatt, nätavgift och påslag), cachas 1 timme. Hinten tipsar om **billigaste kommande laddtimmen** (även över dygnsgränsen när morgondagens priser publicerats) när den är >10 % billigare än nu
 - **Glödande källbadges** — pulserande LIVE-badge under prisfältet visar datakällan (grön för globalpetrolprices, violett för elprisetjustnu, bärnsten för reservpris); respekterar `prefers-reduced-motion`
 - **Laddningsval-chips** — i elläget väljs 🏠 Hemmaladdning (spotbaserat) eller ⚡ Snabbladdare, plus länk till [elbilsladdning-appen](https://elitrobban.se/elbilsladdning/) för operatörspriser. Snabbladdarpriset hämtas från Elbilsladdning-backendens `GET /api/charging-price`: med position (GPS/vald startort) priset hos **närmaste DC-station med känd operatör** — hinten visar operatör och avstånd, badgen säger NÄRMASTE SNABBLADDARE — annars riksgenomsnittet av operatörstabellen. Konstanten `BC_EL_FAST_AVG` (4,75 kr/kWh) är sista reserv vid nätverksfel; 30 min localStorage-cache per position
-- **Bränslejämförelse** — under resultatet visas vad samma resa kostar med de andra drivmedlen (genomsnittsbil: 0,75 l/10km bensin, 0,60 diesel, 1,7 kWh/mil el) med aktuella priser och billigare/dyrare-badge i procent
-- **Tillval sist i resultatet** (2026-12-20, `#bc-mer`) — uträkning, milersättning, dela kostnaden och pendling ligger bakom en liten knapp allra sist. Jämförelsen med andra drivmedel har en egen rad i full bredd, med dela-knappen under
+- **Bränslejämförelse** — under resultatet visas vad samma resa kostar med de andra drivmedlen, på bil nummer 2 om en är vald (annars genomsnittsbil: 0,75 l/10km bensin, 0,60 diesel, 1,7 kWh/mil el). Elraderna är hemmaladdning, publik laddare 5 kr, Circle K 400 kW och Recharge Move med månadsavgiften utskriven, med aktuella priser och billigare/dyrare-badge i procent
+- **Tillval sist i resultatet** (2026-12-20, `#bc-mer`) — dela kostnaden, pendling och Skatteverkets milersättning ligger bakom en liten knapp allra sist. Uträkningen är sedan 2026-12-22 hopfälld direkt under siffrorna (`#bc-steg`). Jämförelsen med andra drivmedel har en egen rad i full bredd, med dela-knappen under
 - **Välj laddnätverk med riktiga priser** (2026-12-21, `bcRitaNatverk`) — under ⚡ Snabbladdare finns listan Laddnätverk med nätverken ur nattrutinens prislista (`GET /api/laddpriser` hos CarAdvice): IONITY, Allego, Mer, Circle K, Recharge, Eviny, E.ON och Lidl. Abonnemang som **Recharge Move** (4,49 kr/kWh + 79 kr/mån) är ett eget val, med hur mycket man måste ladda i månaden för att det ska löna sig. Circle K:s jämförelsepris kommer ur samma lista (6,69 kr/kWh, reserv om listan inte svarar); priser utanför 1–15 kr/kWh avvisas
 - **Laddpriset byts direkt** (2026-12-20) — snittpriset visas så fort man väljer snabbladdare och ersätts när priset från Elbilsladdning kommit, och ett framme resultat räknas om. Ett sent svar kan inte skriva över ett nyare val (`bcPrisNr`)
 - **Hela rutten i bild och en stilla sida** (2026-12-20) — kartan mäts om när den byter storlek och visar hela rutten, och sidan glider inte längre efter en beräkning
@@ -75,8 +79,8 @@ Automatlådsvarianter (DSG, DCT, EAT8, EDC, CVT) finns inkluderade för alla pop
 | `src/bilresa-effekter-wpcode.js` / `.html` / `-shortcode.php` | Effekt-snippets för Bilresa-sidan |
 | `src/hemssida-effekter-wpcode.js` | Effekt-snippet för startsidan |
 | `server.js` | Node.js/Express backend — bränsle- och elpris-API + serverar kalkylatorfrontenden (`/bensinkostnad.js`) |
-| `server.test.js` | Backend-testsvit (28 tester) |
-| `frontend.test.js` | Frontend-testsvit — kör kalkylator-JS:et i DOM-stubbad vm-kontext (47 tester) |
+| `server.test.js` | Backend-testsvit (30 tester) |
+| `frontend.test.js` | Frontend-testsvit — kör kalkylator-JS:et i DOM-stubbad vm-kontext (71 tester) |
 | `.github/workflows/node.yml` | CI: syntaxkontroll + testsvit på varje push |
 | `package.json` | Node.js-beroenden |
 | `Dockerfile` | Docker-konfiguration för Render.com |
@@ -141,9 +145,9 @@ docker run -p 3000:3000 bilresa-server
 
 ## Tester & CI
 
-75 tester med Nodes inbyggda testrunner — inga extra beroenden.
+101 tester med Nodes inbyggda testrunner — inga extra beroenden.
 
-**Backend (`server.test.js`, 28 st):**
+**Backend (`server.test.js`, 30 st):**
 
 - **Prisparsningen** — dagspriset ("SEK X per liter or USD") väljs, inte tioårssnittet i meta-taggarna; reservmönstret när dagsraden saknas; fel när SEK-pris saknas helt; HTTP-fel kastar
 - **`/api/fuel-price`** — bensin + diesel ur källan, 12h-cache (andra anropet hämtar inte om), fallback-priser vid nätverksfel, misslyckad hämtning cachas inte, `_source: 'globalpetrolprices-average'` flaggar när reservpriset används (sidlayouten har ändrats)
@@ -153,7 +157,7 @@ docker run -p 3000:3000 bilresa-server
 - **`/health`** — status OK + CORS-headern; versionerna splashen läser (Node 26, Express 5); `priceCache` rapporterar `cold` före och `warm` efter en lyckad prishämtning
 - **`warmUpCache`** — förvärmningen fyller cachen vid start så första anropet svarar direkt; fel sväljs så servern startar ändå; omvärmningsintervallet rymmer minst två försök per TTL-fönster så ett enstaka hämtningsfel inte ger falskt cold-larm
 
-**Frontend (`frontend.test.js`, 49 st):** kör `bensinkostnad-wpcode.js` i en DOM-stubbad vm-kontext —
+**Frontend (`frontend.test.js`, 71 st):** kör `bensinkostnad-wpcode.js` i en DOM-stubbad vm-kontext —
 
 - **Elzoner** — latitud → SE1–SE4 (Kiruna/Umeå/Sundsvall/Gävle/Stockholm/Malmö), null → SE3
 - **CO₂** — faktor per bränsleläge; rutan skapas med rätt enhetsetikett (elmix/förbränning)
