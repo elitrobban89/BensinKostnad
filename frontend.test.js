@@ -1149,8 +1149,7 @@ test('andra drivmedel räknas på bil nummer 2 i stället för ett snitt', async
   await tick();
   const html = ctx.els['bc-compare'].innerHTML;
   assert.match(html, /Tesla Model 3 \(publik laddare\)/);
-  assert.match(html, /1,29 kWh\/mil × 5,00 kr\/kWh/);
-  assert.ok(!html.includes('1,70'));
+  assert.match(html, /1,29 kWh\/mil \(snitt 1,70\) × 5,00 kr\/kWh/);
 });
 
 test('öppna frågor går till språkmodellen med den färdiga beräkningen', async () => {
@@ -1189,7 +1188,7 @@ test('en Kamiq jämförs med MG5 som exempel utan att man väljer bil, inte med 
   await tick();
   const html = ctx.els['bc-compare'].innerHTML;
   assert.match(html, /Exempel: MG5 EV Long Range \(hemmaladdning\)/);
-  assert.match(html, /1,76 kWh\/mil × 5,00 kr\/kWh/);
+  assert.match(html, /1,76 kWh\/mil \(snitt 1,70\) × 5,00 kr\/kWh/);
   assert.match(html, /352 kr/);                            // 40 x 1,76 x 5,00
-  assert.ok(!html.includes('snitt'));
+  assert.match(html, /0,52 l\/10km \(snitt 0,60\) × 20,00 kr\/l/);
 });
