@@ -158,6 +158,61 @@ async function hamtaZonMedCache(zone) {
   return data;
 }
 
+/**
+ * Snittet för ett elområde de senaste 12 månaderna, och för vinterhalvåret (oktober till mars) och
+ * sommarhalvåret var för sig: priset just nu säger lite om resten av året. Var femte dag hämtas (73 dagar, alla veckodagar
+ * kommer med lika ofta). Uppmätt 2026-12-22 för SE3: 0,96 och 0,93 kr med två olika startdagar.
+ * Går färre än 60 dagar att hämta kastas ett fel, för då kan en hel årstid saknas.
+ */
+const SNITT_STEG = 5, SNITT_MINST = 60, SNITT_TTL = 24 * 3_600_000;
+let elSnittCache = {};
+
+async function fetchArssnitt(zone, now = new Date()) {
+  const dagar = [];
+  for (let i = 1; i <= 365; i += SNITT_STEG) dagar.push(new Date(now.getTime() - i * 24 * 3_600_000));
+  const snitt = [], vinter = [], sommar = [];
+  const medel = (a) => Math.round(a.reduce((x, y) => x + y, 0) / a.length * 10_000) / 10_000;
+  const hamta = async () => {
+    while (dagar.length) {
+      try {
+        const dag = dagar.shift(), manad = dag.getMonth();   // 0 = januari
+        const rader = (await fetchDayHours(zone, dag)).filter(r => Number.isFinite(r.SEK_per_kWh));
+        if (!rader.length) continue;
+        const pris = rader.reduce((s, r) => s + r.SEK_per_kWh, 0) / rader.length;
+        snitt.push(pris);
+        (manad >= 3 && manad <= 8 ? sommar : vinter).push(pris);
+      } catch (e) {}
+    }
+  };
+  await Promise.all([hamta(), hamta(), hamta(), hamta()]);
+  if (snitt.length < SNITT_MINST || !vinter.length || !sommar.length) throw new Error(`Bara ${snitt.length} dagar kunde hämtas`);
+  return { zone, snitt: medel(snitt), vinter: medel(vinter), sommar: medel(sommar),
+    dagar: snitt.length, manader: 12, _source: 'elprisetjustnu' };
+}
+
+/** Pågående hämtning delas, så att flera besökare samtidigt inte ger flera omgångar mot källan. */
+function hamtaArssnittMedCache(zone) {
+  const hit = elSnittCache[zone];
+  if (hit && Date.now() - hit.ts < SNITT_TTL) return hit.lofte;
+  const lofte = fetchArssnitt(zone);
+  elSnittCache[zone] = { ts: Date.now(), lofte };
+  lofte.catch(() => { if (elSnittCache[zone] && elSnittCache[zone].lofte === lofte) delete elSnittCache[zone]; });
+  return lofte;
+}
+
+app.get('/api/electricity-price/snitt', async (req, res) => {
+  const zone = String(req.query.zone || 'SE3').toUpperCase();
+  if (!EL_ZONES.includes(zone)) {
+    return res.status(400).json({ error: 'Ogiltig zon — använd SE1, SE2, SE3 eller SE4' });
+  }
+  try {
+    res.json(await hamtaArssnittMedCache(zone));
+  } catch (err) {
+    console.warn('Årssnittet för elpriset kunde inte hämtas:', err.message);
+    res.status(503).json({ error: 'Årssnittet går inte att räkna ut just nu' });
+  }
+});
+
 app.get('/api/electricity-price', async (req, res) => {
   const zone = String(req.query.zone || 'SE3').toUpperCase();
   if (zone === 'ALLA') {
@@ -195,6 +250,7 @@ function resetCache() {
   cache   = null;
   cacheTs = 0;
   elCache = {};
+  elSnittCache = {};
 }
 
 // Förvärm cachen vid start så första anropet efter en deploy/omstart

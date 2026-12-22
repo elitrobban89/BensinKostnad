@@ -212,6 +212,33 @@ test('/api/electricity-price?zone=alla svarar 503 när färre än två zoner gå
   assert.match(body.error, /F.rre .n tv./);
 });
 
+test('/api/electricity-price/snitt ger årets snitt för zonen och hämtar bara en gång', async () => {
+  const dagar = new Set();
+  elHandler = (url) => {
+    assert.match(url, /_SE4\.json$/);
+    dagar.add(url);
+    const sommar = /\/0[4-9]-\d\d_/.test(url);
+    return fakeJsonResponse(sommar ? [{ SEK_per_kWh: 0.2 }, { SEK_per_kWh: 0.4 }] : [{ SEK_per_kWh: 1 }, { SEK_per_kWh: 2 }]);
+  };
+  const [a, b] = await Promise.all([get('/api/electricity-price/snitt?zone=se4'), get('/api/electricity-price/snitt?zone=SE4')]);
+  assert.equal(a.status, 200);
+  assert.equal(a.body.vinter, 1.5);
+  assert.equal(a.body.sommar, 0.3);
+  assert.ok(a.body.snitt > 0.8 && a.body.snitt < 1);
+  assert.equal(a.body.dagar, 73);
+  assert.deepEqual(b.body, a.body);
+  assert.equal(dagar.size, 73);
+});
+
+test('/api/electricity-price/snitt svarar 503 när för många dagar saknas, och provar igen nästa gång', async () => {
+  let n = 0;
+  elHandler = () => { if (n++ % 2) throw new Error('nere'); return fakeJsonResponse([{ SEK_per_kWh: 1 }]); };
+  assert.equal((await get('/api/electricity-price/snitt?zone=SE3')).status, 503);
+  elHandler = () => fakeJsonResponse([{ SEK_per_kWh: 0.9 }]);
+  assert.equal((await get('/api/electricity-price/snitt?zone=SE3')).body.snitt, 0.9);
+  assert.equal((await get('/api/electricity-price/snitt?zone=SE9')).status, 400);
+});
+
 test('/api/electricity-price avvisar ogiltig zon med 400', async () => {
   const { status, body } = await get('/api/electricity-price?zone=SE9');
   assert.equal(status, 400);

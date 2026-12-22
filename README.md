@@ -115,6 +115,7 @@ Ett minimalt Node.js/Express-API körs på `https://bilresa.onrender.com`:
 |----------|-------------|
 | `GET /api/fuel-price` | Returnerar aktuellt bensin95 + dieselpris för Sverige |
 | `GET /api/electricity-price?zone=SE3` | Aktuellt spotpris (SEK/kWh exkl moms) för ett elområde, från elprisetjustnu.se; cachas per zon och timme. Svaret innehåller även `cheapest` — billigaste kommande priset (inkl. morgondagens fil när den publicerats, 15-minupplösning) |
+| `GET /api/electricity-price/snitt?zone=SE3` | Snittet av spotpriset de senaste 12 månaderna (SEK/kWh exkl moms), och för vinterhalvåret (oktober till mars) och sommarhalvåret var för sig, räknat på var femte dag. Cachas ett dygn; 503 när färre än 60 dagar kunde hämtas. Elbilsladdning visar dem i rutan "När lönar det sig att byta till elbil?" |
 | `GET /bensinkostnad.js` | **301-redirect till `caradvice.onrender.com/bensinkostnad.js`.** Filen serveras inte härifrån längre: den här tjänsten ligger på Renders gratisnivå och somnar efter ~15 min (uppmätt 2026-08-20: 13,3 s uppvakning mot 0,09 s varm), och eftersom WordPress-sidan hämtade sin *kod* härifrån blockerades hela gränssnittet av kallstarten. Redirecten hjälper inte mot kallstarten — den finns för länkar som pekar hit; snabbt svar kräver att anroparen pekar direkt på CarAdvice |
 | `GET /health` | Hälsokontroll — `priceCache: warm/cold` visar om prisskrapningen fungerar |
 
