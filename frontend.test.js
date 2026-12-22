@@ -1290,3 +1290,23 @@ test('årsrutan simulerar bensin för 30 kr med 500 mil om året', async () => {
   assert.equal(Math.round((await ctx.bcJamforBilar(500)).basKostnad), 5175);   // dagens pris igen
   assert.equal(ctx.els['bc-price'].value, '15.00');
 });
+
+test('årsläget räknar på mil per år utan resa, och resan står kvar när man byter tillbaka', async () => {
+  const ctx = kamiqResa(false);
+  ctx.els['bc-brand'].value = 'Skoda';
+  ctx.els['bc-model'].value = 'Kamiq 1.0 TSI 110 hk DSG';
+  ctx.els['bc-cons'].value = '0.69';
+  ctx.els['bc-price'].value = '15.00';
+  ctx.els['bc-returresa'].checked = true;                 // gäller bara resan
+  ctx.bcSattLage(true);
+  ctx.bcSattArMil(500);
+  ctx.bcCalculate();
+  assert.equal(ctx.bcLastMil, 500);
+  assert.equal(Math.round(ctx.bcLastCost), 5175);          // 500 x 0,69 x 15
+  assert.match(ctx.bcBuildShareUrl(), /ar=500/);
+  assert.match(normSp((await ctx.bcChattSvar('jämför med en mg5')).text), /sparat 775 kr om året/);
+  ctx.els['bc-km'].value = '40';
+  ctx.bcSattLage(false);
+  assert.equal(ctx.bcInStracka().mil, 80);
+  assert.doesNotMatch(ctx.bcBuildShareUrl(), /ar=/);
+});
