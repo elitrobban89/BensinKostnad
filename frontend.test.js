@@ -1442,3 +1442,41 @@ test('chattens uträkning visas som kort med besparingen först, och bilnamn sky
   const bil = namn => ({ bil: { namn, bransle: 'petrol', cons: 1 }, rader: [{ hur: '', kr: 10, cost: 100 }] });
   assert.ok(!ctx.bcChattKort('', 10, false, [bil('<img src=x>'), bil('B')]).includes('<img'));
 });
+
+// ── Appen på telefonen ───────────────────────────────────────────
+
+test('bcInstallerad: sant från hemskärmen på Android och iPhone, annars falskt', () => {
+  const ctx = createEnv();
+  assert.equal(ctx.bcInstallerad(), false);                // webbläsare utan matchMedia
+  ctx.window.matchMedia = q => ({ matches: q === '(display-mode: standalone)' });
+  assert.equal(ctx.bcInstallerad(), true);
+  ctx.window.matchMedia = () => ({ matches: false });
+  assert.equal(ctx.bcInstallerad(), false);
+  ctx.navigator.standalone = true;                         // iPhone
+  assert.equal(ctx.bcInstallerad(), true);
+});
+
+test('bcAppLage gömmer sidan runt kalkylatorn i appen men rör inget i webbläsaren', () => {
+  const el = (klass, id) => {
+    const s = new Set(klass ? klass.split(' ') : []);
+    return { tagName: 'DIV', id: id || '', children: [], parentElement: null, classList: { add: c => s.add(c), contains: c => s.has(c) },
+      getAttribute: () => [...s].join(' ') };
+  };
+  const bygg = () => {
+    const d = { sajt: el('wp-site-blocks'), huvud: el('header'), main: el('main'), salj: el('salj'), wrap: el('bc-wrap'), egen: el('', 'bc-hjalp') };
+    const lagg = (f, ...b) => b.forEach(x => { f.children.push(x); x.parentElement = f; });
+    lagg(el(''), d.sajt); lagg(d.sajt, d.huvud, d.main); lagg(d.main, d.salj, d.wrap, d.egen);
+    return d;
+  };
+  const kor = app => {
+    const ctx = createEnv(), d = bygg();
+    ctx.document.documentElement = el('');
+    ctx.document.head.appendChild = x => x;
+    ctx.document.querySelector = q => (q === '.bc-wrap' ? d.wrap : null);
+    ctx.navigator.standalone = app;
+    ctx.bcAppLage();
+    return Object.keys(d).filter(k => d[k].classList.contains('bc-app-dold'));
+  };
+  assert.deepEqual(kor(true), ['huvud', 'salj']);          // kalkylatorns egna delar blir kvar
+  assert.deepEqual(kor(false), []);
+});

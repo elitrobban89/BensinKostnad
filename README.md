@@ -33,7 +33,8 @@ Appen öppnas i ett eget fönster utan adressfält och kräver internet. Stänge
 - **Laddförluster och inga dubbletter** (2026-12-22, `bcApplyEvData`) — CarAdvices elförbrukning är batteri delat med räckvidd. 15 % läggs på för laddförluster, vilket ger tillverkarnas WLTP-värden (MG5 Long Range 1,76, uppgivet 1,75). Samma bil under två namn slås ihop: "MG5 EV Long Range" och "MG5 Long Range" låg båda i listan
 - **Aurora bakom kalkylatorn och glaspanel** (2026-09-27) — WordPress-sektionen bakom appen (förut vit) får en mättad aurora i bärnsten, rosa, violett och cyan som driver och skiftar; appens panel blir frostat glas med vandrande färgkant och pulserande färgsken, korten inuti är vita som förut. Första försöket gjorde korten till glas och lades inne i appen — fel yta, och appen var bättre förut
 - **Hela kalkylatorn i en vy, med 3D** (2026-12-20, `bcScen`/`bcSamla`) — från 1000 px ligger sträcka, fordon och pris i tre kolumner på en mörk panel; ytterkolumnerna är vinklade inåt och rätas upp vid hover eller fokus. Resultatet har kartan till vänster och siffrorna till höger. På mobil staplas allt, med resultatrutorna två och två. All CSS injiceras från JS:et, så WordPress-blocket behöver inte klistras om
-- **3D i rullningen på telefonen** (2026-12-21, `bcRullscen`) — under 1000 px lutar korten, kartan och resultatet bakåt (upp till 30°) när de rullar in nerifrån och när de lämnar uppåt, och rätar upp sig i mitten av skärmen. Kortet man skriver i ligger alltid plant, och dolda delar lämnas i fred. Står still vid `prefers-reduced-motion`
+- **Appen är bara kalkylatorn** (2026-12-25, `bcAppLage`) — öppnad från hemskärmen göms WordPress-sidans meny, säljtext och sidfot, och kalkylatorn fyller skärmen. I webbläsaren är sidan oförändrad, men den som varit där förut landar direkt i kalkylatorn. Fälten är 16 px på telefon, för annars zoomar iPhone in när man skriver
+- **3D i rullningen på telefonen** (2026-12-21, `bcRullscen`) — under 1000 px lutar korten, kartan och resultatet bakåt (upp till 18°) när de rullar in nerifrån och när de lämnar uppåt, och rätar upp sig i mitten av skärmen. Kortet man skriver i ligger alltid plant, och dolda delar lämnas i fred. Står still vid `prefers-reduced-motion`
 - **Gula knappen "Räkna ut kostnaden"** (`bcGlasknapp`, gul sedan 2026-12-22) — samma glöd som chatten: gul yta, vandrande ljuskant och ett sken som andas bakom. Kostnaden i resultatet är en mörk ruta med gult lysande tal. På telefon står kanten still, och allt är avstängt vid `prefers-reduced-motion`. På bred skärm ligger jämförelsen och årskostnaden bredvid varandra
 - **Scrollar till resultatet** efter beräkningen — förut scrollades kartan till "närmaste" läge och resultatet låg ofta kvar under kanten; `scroll-margin-top` håller rubriken fri från temats huvud. `bcLasSektionen` sätter `overflow:clip` på temats sektion runt kalkylatorn; med `hidden` scrollade webbläsaren inuti den och innehållet gled sedan tillbaka av sig självt
 - **Stöd för bensin, diesel och el** — väljer rätt enheter och formel automatiskt baserat på fordonstyp
@@ -165,7 +166,7 @@ docker run -p 3000:3000 bilresa-server
 
 ## Tester & CI
 
-119 tester med Nodes inbyggda testrunner — inga extra beroenden.
+121 tester med Nodes inbyggda testrunner — inga extra beroenden.
 
 **Backend (`server.test.js`, 30 st):**
 
@@ -177,7 +178,7 @@ docker run -p 3000:3000 bilresa-server
 - **`/health`** — status OK + CORS-headern; versionerna splashen läser (Node 26, Express 5); `priceCache` rapporterar `cold` före och `warm` efter en lyckad prishämtning
 - **`warmUpCache`** — förvärmningen fyller cachen vid start så första anropet svarar direkt; fel sväljs så servern startar ändå; omvärmningsintervallet rymmer minst två försök per TTL-fönster så ett enstaka hämtningsfel inte ger falskt cold-larm
 
-**Frontend (`frontend.test.js`, 86 st):** kör `bensinkostnad-wpcode.js` i en DOM-stubbad vm-kontext —
+**Frontend (`frontend.test.js`, 88 st):** kör `bensinkostnad-wpcode.js` i en DOM-stubbad vm-kontext —
 
 - **Elzoner** — latitud → SE1–SE4 (Kiruna/Umeå/Sundsvall/Gävle/Stockholm/Malmö), null → SE3
 - **CO₂** — faktor per bränsleläge; rutan skapas med rätt enhetsetikett (elmix/förbränning)
