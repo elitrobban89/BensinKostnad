@@ -6,8 +6,18 @@ En interaktiv webbkalkylator för att beräkna resekostnaden för bensin-, diese
 
 ---
 
+## Installera på mobilen
+
+Bränslekostnad går att lägga till som en app på hemskärmen, utan App Store eller Google Play.
+
+- **Android (Chrome):** öppna [elitrobban.se/branslekostnad-berakning](https://elitrobban.se/branslekostnad-berakning/) och tryck på knappen **"Installera Bränslekostnad"** nere till vänster. Syns den inte: menyn ⋮ → **"Lägg till på startskärmen"** eller **"Installera app"**.
+- **iPhone (Safari):** öppna sidan, tryck på **Dela** och välj **"Lägg till på hemskärmen"**.
+
+Appen öppnas i ett eget fönster utan adressfält och kräver internet. Stänger man knappen kommer den tillbaka efter 30 dagar.
+
 ## Funktioner
 
+- **PWA-stöd** (2026-12-25) — sidan går att installera som app på Android och iPhone. Manifest, ikoner och installationsknapp ligger i CarAdvice (`app-install.js` och `static/app/branslekostnad.json`) och laddas av `bensinkostnad.js`
 - **Chatt som jämför bilar** (2026-12-22, `bcChattSvar`) — "samma resa men med en MG5 eller en Tesla Model 3" ger hela uträkningen direkt. Bilnamn, jämförelse, sparande, priser och milersättning räknas i webbläsaren. Bara öppna frågor går till CarAdvice `POST /api/chat`, med den färdiga beräkningen som underlag, och de drar från samma timpott som bilrådgivningen
 - **Snabbknapp i chatten** (2026-12-22, `bcSnabbfraga`) — ett tryck räknar vad man sparar per år på att byta sin bil mot MG5:an eller bil nummer 2. Utan vald bil används Kamiqen och 500 mil. Meningen går också att skriva: "har skoda kamiq, byter till mg5, kör 500 mil per år"
 - **Chattens svar som kort** (2026-12-22, `bcChattKort`) — besparingen först, sedan bilarna med stapel och hela räkningen. Utan uträknad resa räknas ett påhittat literpris på körsträckan per år
