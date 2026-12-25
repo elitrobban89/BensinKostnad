@@ -1213,8 +1213,22 @@ test('ETS2-tipset räknar på resans liter och länkar till elbilsappen', async 
   assert.match(svar.html, /börjar 2028/);
   assert.match(svar.html, /ungefär 31 kr mer/);            // 27,6 liter x 1,11
   assert.match(svar.html, /elitrobban\.se\/elbilsladdning\/#byta-till-elbil/);
-  assert.match((await ctx.bcChattSvar('finns det något elbilsbidrag?')).html, /elbilsbidrag med mera i elbilsappen/);
+  const bidrag = normSp((await ctx.bcChattSvar('finns det något elbilsbidrag?')).html);
+  assert.match(bidrag, /upp till 64 800 kr[^]*landsbygden[^]*naturvardsverket\.se\/bidrag\/elbilspremien[^]*elbilsbidrag med mera i elbilsappen/);
   assert.equal((await ctx.bcChattSvar('samma resa med en mg5')).tipsa, true);
+});
+
+test('årsrutan visar ETS2 och elbilspremien för bensinbilen men inte för elbilen', async () => {
+  const ctx = kamiqResa();
+  ctx.bcSattArMil(500);
+  await tick();
+  const box = ctx.els['bc-bidrag'];
+  assert.equal(box.hidden, false);
+  assert.match(normSp(box.innerHTML), /ungefär 383 kr mer om året[^]*Elbilspremien: upp till 64 800 kr/);   // 500 x 0,69 x 1,11
+  ctx.bcIsElectric = true;
+  ctx.bcRitaBidrag();
+  assert.equal(box.hidden, true);
+  assert.equal(box.innerHTML, '');
 });
 
 test('publik laddare är förvald i elläget, hemmaladdning går att välja', async () => {
