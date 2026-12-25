@@ -40,6 +40,7 @@ Appen öppnas i ett eget fönster utan adressfält och kräver internet. Stänge
 - **Automatisk bränsleprishämtning** — hämtar aktuellt bensin/dieselpris från [globalpetrolprices.com](https://www.globalpetrolprices.com/Sweden/) via Bilresa-backend; cachas 6 timmar i localStorage
 - **Automatiskt elpris** — spotpriset hämtas från [elprisetjustnu.se](https://www.elprisetjustnu.se) för rätt elområde (SE1–SE4 väljs via GPS-latitud); fältet fylls med ett uppskattat hemmaladdningspris (spot × 1,25 moms + schablon 1,25 kr för energiskatt, nätavgift och påslag), cachas 1 timme. Hinten visar hur priset räknas fram och tipsar om **billigaste kommande laddtimmen**, med dag och i samma slags pris (inkl. moms, elnät och skatt) (även över dygnsgränsen när morgondagens priser publicerats) när den är >10 % billigare än nu
 - **Glödande källbadges** — pulserande LIVE-badge under prisfältet visar datakällan (grön för globalpetrolprices, violett för elprisetjustnu, bärnsten för reservpris); respekterar `prefers-reduced-motion`
+- **Gymmet och Jobbet** (2026-12-25) — två val till i elläget, 💪 Gymmet och 💼 Jobbet, för den som kan ladda där bilen ändå står. Priset står i det vanliga prisfältet och kan ändras (gymmet börjar på 5,23 kr/kWh, ChargeNode vid Kungsbacka badhus, avläst på plats). Under valen skriver man hur fort bilen laddar, hur länge man står och hur ofta, och ser mil och kronor per gång, hur många besök resan kräver och i årsläget hur stor del av körningen det täcker (`bcPlatsRakna`). Parkeringen räknas inte, för den betalas även med en bensinbil. Värdena sparas i webbläsaren (`bc_platser_v1`). Samma idé finns i Elbilsladdnings laddsida
 - **Laddningsval-chips** — i elläget är 🔌 Publik laddare (5 kr/kWh) förvald sedan 2026-12-22, även i chatten och jämförelserna. Man kan byta till 🏠 Ladda hemma (spotbaserat) eller ⚡ Snabbladdare, plus länk till [elbilsladdning-appen](https://elitrobban.se/elbilsladdning/) för operatörspriser. Snabbladdarpriset hämtas från Elbilsladdning-backendens `GET /api/charging-price`: med position (GPS/vald startort) priset hos **närmaste DC-station med känd operatör** — hinten visar operatör och avstånd, badgen säger NÄRMASTE SNABBLADDARE — annars riksgenomsnittet av operatörstabellen. Konstanten `BC_EL_FAST_AVG` (4,75 kr/kWh) är sista reserv vid nätverksfel; 30 min localStorage-cache per position
 - **Bränslejämförelse** — under resultatet visas vad samma resa kostar med de andra drivmedlen, på bil nummer 2 om en är vald (annars riktiga referensbilar, `BC_CMP_REF`: Skoda Kamiq 1.0 TSI 110 hk DSG, VW Golf 2.0 TDI 115 hk och MG5 EV Long Range, märkta "Exempel:"). Elraderna är hemmaladdning, publik laddare 5 kr, Circle K 400 kW och Recharge Move med månadsavgiften utskriven, med aktuella priser och billigare/dyrare-badge i procent
 - **Tillval sist i resultatet** (2026-12-20, `#bc-mer`) — dela kostnaden, pendling och Skatteverkets milersättning ligger bakom en liten knapp allra sist. Uträkningen är sedan 2026-12-22 hopfälld direkt under siffrorna (`#bc-steg`). Jämförelsen med andra drivmedel har en egen rad i full bredd, med dela-knappen under
@@ -99,7 +100,7 @@ Automatlådsvarianter (DSG, DCT, EAT8, EDC, CVT) finns inkluderade för alla pop
 | `src/hemssida-effekter-wpcode.js` | Effekt-snippet för startsidan |
 | `server.js` | Node.js/Express backend — bränsle- och elpris-API + serverar kalkylatorfrontenden (`/bensinkostnad.js`) |
 | `server.test.js` | Backend-testsvit (30 tester) |
-| `frontend.test.js` | Frontend-testsvit — kör kalkylator-JS:et i DOM-stubbad vm-kontext (86 tester) |
+| `frontend.test.js` | Frontend-testsvit — kör kalkylator-JS:et i DOM-stubbad vm-kontext (89 tester) |
 | `.github/workflows/node.yml` | CI: syntaxkontroll + testsvit på varje push |
 | `package.json` | Node.js-beroenden |
 | `Dockerfile` | Docker-konfiguration för Render.com |
@@ -164,7 +165,7 @@ docker run -p 3000:3000 bilresa-server
 
 ## Tester & CI
 
-116 tester med Nodes inbyggda testrunner — inga extra beroenden.
+119 tester med Nodes inbyggda testrunner — inga extra beroenden.
 
 **Backend (`server.test.js`, 30 st):**
 

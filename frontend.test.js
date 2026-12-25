@@ -1226,6 +1226,54 @@ test('publik laddare är förvald i elläget, hemmaladdning går att välja', as
   assert.ok(!ctx.els['bc-chipPublik'].classList.contains('active'));
 });
 
+test('laddning på gymmet och jobbet sätter priset och räknar mil per besök', async () => {
+  const ctx = createEnv({ fetchHandler: PRISER });
+  ctx.bcSetFuelMode('electric');
+  await tick(); await tick(); await tick();
+  assert.equal(ctx.els['bc-price'].value, '5.00');           // publik laddare är fortfarande förvald
+  ctx.els['bc-cons'].value = '2';
+  ctx.els['bc-km'].value = '25';
+  ctx.bcSelectChargeMode('gym');
+  assert.equal(ctx.els['bc-price'].value, '5.23');
+  assert.ok(ctx.els['bc-chipGym'].classList.contains('active'));
+  assert.ok(!ctx.els['bc-chipPublik'].classList.contains('active'));
+  const text = () => ctx.els['bc-platsText'].innerHTML.replace(/<[^>]+>/g, '').replace(/\s/g, ' ');
+  assert.match(text(), /ungefär 11 mil \(22 kWh\) för 115 kr\. Resan kräver 3 besök\. På en månad blir det 88 mil/);
+  ctx.bcSattPlats('gym', 'kr', '4,50');                      // eget pris sparas och kommer tillbaka
+  ctx.bcSattPlats('gym', 'tim', '');                         // tomt fält ändrar inget
+  ctx.bcSelectChargeMode('jobb');
+  assert.equal(ctx.els['bc-price'].value, '5.00');
+  assert.ok(ctx.els['bc-chipJobb'].classList.contains('active'));
+  ctx.bcSelectChargeMode('gym');
+  assert.equal(ctx.els['bc-price'].value, '4.50');
+  assert.equal(JSON.parse(ctx.store.bc_platser_v1).gym.tim, 2);
+  ctx.bcSelectChargeMode('publik');
+  assert.equal(ctx.els['bc-plats'].style.display, 'none');
+  assert.equal(ctx.els['bc-price'].value, '5.00');
+});
+
+test('ett sent bensinpris skriver inte över elpriset när man bytt till elbil', async () => {
+  let slapp;
+  const ctx = createEnv({ fetchHandler: url => url.indexOf('/api/fuel-price') !== -1
+    ? new Promise(r => { slapp = () => r({ ok: true, json: async () => ({ bensin95: 18.24, diesel: 21 }) }); }) : PRISER(url) });
+  ctx.bcFetchFuelPrice();
+  ctx.bcSetFuelMode('electric');
+  await tick(); await tick();
+  assert.equal(ctx.els['bc-price'].value, '5.00');
+  slapp();
+  await tick(); await tick();
+  assert.equal(ctx.els['bc-price'].value, '5.00');
+});
+
+test('bcPlatsRakna: taket på 80 % av räckvidden, året och saknad förbrukning', () => {
+  const ctx = createEnv(), p = { kr: 5, kw: 11, tim: 8, ggr: 2 };
+  assert.equal(ctx.bcPlatsRakna(p, 2, 400, 0, false).mil, 32);
+  assert.equal(ctx.bcPlatsRakna(p, 2, null, 0, false).mil, 44);
+  assert.equal(ctx.bcPlatsRakna(p, 2, 400, 1536, true).andel, 50);
+  assert.equal(ctx.bcPlatsRakna(p, 2, 400, 100, true).andel, 100);
+  assert.equal(ctx.bcPlatsRakna(p, NaN, 400, 100, true), null);
+});
+
 test('bcTolkaLiterpris förstår nya priser och höjningar, men inte andra tal', () => {
   const ctx = kamiqResa(false);
   const kr = t => { const p = ctx.bcTolkaLiterpris(t, 18); return p && p.kr; };
