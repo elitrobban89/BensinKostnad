@@ -1097,6 +1097,29 @@ test('bcHittaITexten hittar båda bilarna i en mening och gissar inte på vanlig
   assert.equal(ctx.bcHittaITexten('vad kostar en resa med bil till Stockholm om jag kör en lång sträcka').length, 0);
 });
 
+test('chattens snabbval besvaras utan AI, och utan bil räknas årskörningen på exempelbilarna', async () => {
+  for (const raknat of [true, false]) {
+    const ctx = kamiqResa(raknat);
+    await tick();
+    assert.equal(/^Har Skoda Kamiq.*1500 mil per år$/.test(ctx.bcStartfraga('Jag kör 1500 mil per år')), !raknat);
+    for (const [, namn, fraga] of ctx.BC_STARTVAL) {
+      const svar = await ctx.bcChattSvar(ctx.bcStartfraga(fraga));
+      assert.ok(svar.text || svar.html || svar.kort, namn);
+    }
+    assert.ok(!ctx.fetchLog.some(u => u.includes('/api/chat')), 'räknas utan språkmodell');
+  }
+});
+
+test('chattens id:n krockar inte med fälten i WordPress-blocket', () => {
+  const fs = require('fs'), path = require('path');
+  const ids = t => [...t.matchAll(/id="(bc-[\w-]+)"/g)].map(m => m[1]);
+  const kod = fs.readFileSync(path.join(__dirname, 'src', 'bensinkostnad-wpcode.js'), 'utf8');
+  const chatt = kod.slice(kod.indexOf('function bcInitChatt()'), kod.indexOf('function bcInjectDemoUI()'));
+  const block = new Set(ids(fs.readFileSync(path.join(__dirname, 'src', 'bensinkostnad-wordpress.html'), 'utf8')));
+  assert.ok(ids(chatt).length > 4 && block.has('bc-start'));
+  assert.deepEqual(ids(chatt).filter(i => block.has(i)), []);
+});
+
 test('chatten räknar samma resa med MG5 och Tesla direkt, på bilarnas egen förbrukning', async () => {
   const ctx = kamiqResa();
   await tick();
