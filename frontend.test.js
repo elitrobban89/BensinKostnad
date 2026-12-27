@@ -245,6 +245,40 @@ test('MG ZS EV visas en gång per batteri, med årsmodell', () => {
   assert.equal(ctx.bcHittaBil('MG ZS EV', 'elbil').model, zs[1]);
 });
 
+test('samma elbil under två namn ligger en gång, och alla alias pekar på samma nyckel', () => {
+  const ctx = createEnv();
+  ctx.bcApplyEvData([
+    { carName: 'Volvo XC60 PHEV', kwhPerMil: 2.47, rangeKm: 76, batteryKwh: 18.8 },
+    { carName: 'Volvo XC60 T8', kwhPerMil: 2.47, rangeKm: 76, batteryKwh: 18.8 },
+    { carName: 'Polestar 2', kwhPerMil: 1.2, rangeKm: 659, batteryKwh: 79 },
+    { carName: 'Kia Niro EV', kwhPerMil: 1.4, rangeKm: 463, batteryKwh: 64.8 }
+  ]);
+  const el = b => Object.keys(ctx.BC_CAR_DB[b]).filter(m => / \(el\)$/.test(m));
+  assert.equal(el('Volvo').filter(m => m.indexOf('XC60') === 0).length, 1);
+  assert.ok(!el('Polestar').includes('2 (el)'));
+  assert.equal(ctx.BC_EV_RANGE['Polestar']['Polestar 2 Long Range Single Motor (el)'], 659);
+  assert.equal(el('Kia').filter(m => m.indexOf('Niro') === 0).length, 1);
+  // Den statiska listan får inte själv ha två namn på samma bil
+  const ren = createEnv(), sett = {};
+  Object.keys(ren.BC_CAR_DB).forEach(b => Object.keys(ren.BC_CAR_DB[b]).forEach(m => {
+    if (!/ \(el\)$/.test(m)) return;
+    const n = ren.bcDubblettNyckel(b, m);
+    assert.ok(!sett[n], b + ' ' + m + ' = ' + sett[n]);
+    sett[n] = m;
+  }));
+});
+
+test('namn utan version visas med batteriet när det finns fler versioner', () => {
+  const ctx = createEnv();
+  ctx.bcApplyEvData([
+    { carName: 'Volkswagen ID.4', kwhPerMil: 1.37, rangeKm: 563, batteryKwh: 77 },
+    { carName: 'Volkswagen ID.4 Pro 77 kWh', kwhPerMil: 1.6, rangeKm: 481, batteryKwh: 77 }
+  ]);
+  assert.equal(ctx.bcModellEtikett('ID.4 (el)'), 'ID.4 77 kWh');
+  assert.equal(ctx.bcModellEtikett('ID.4 Pro 77 kWh (el)'), 'ID.4 Pro 77 kWh');
+  assert.ok('ID.4 (el)' in ctx.BC_CAR_DB['Volkswagen'], 'nyckeln är oförändrad');
+});
+
 test('bcApplyEvData hoppar över okända märken, nollvärden och skriver inte över', () => {
   const ctx = createEnv();
   const before = ctx.BC_CAR_DB['Tesla']['Model Y Long Range AWD (el)'];
