@@ -242,6 +242,8 @@ test('MG ZS EV visas en gång per batteri, med årsmodell', () => {
     'MG ZS EV Standard Range 51 kWh från 2022 (el)']);
   assert.equal(ctx.BC_EV_RANGE['MG'][zs[0]], 263);
   assert.equal(ctx.BC_EV_RANGE['MG'][zs[1]], 440);
+  assert.equal(ctx.BC_EV_RANGE['MG'][zs[2]], 320);
+  assert.equal(ctx.BC_CAR_DB['MG'][zs[2]], 1.76);
   assert.equal(ctx.bcHittaBil('MG ZS EV', 'elbil').model, zs[1]);
 });
 
