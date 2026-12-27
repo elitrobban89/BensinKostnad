@@ -222,13 +222,27 @@ test('bcApplyEvData normaliserar MG-modeller med MG-prefix', () => {
   ]);
   const mg = Object.keys(ctx.BC_CAR_DB['MG']);
   assert.ok(mg.includes('MG IM5 Long Range (el)'));
-  assert.ok(mg.includes('MG ZS EV (el)'));
+  assert.ok(!mg.includes('MG ZS EV (el)'), 'ligger under Long Range');
   // Samma bilar finns redan i den statiska listan och får inte ligga två gånger
   assert.ok(!mg.includes('MG4 Long Range (el)'));
   assert.equal(ctx.BC_CAR_DB['MG']['MG4 EV Long Range 64 kWh (el)'], 1.5);
   assert.equal(ctx.BC_CAR_DB['MG']['MG4 EV XPOWER AWD (el)'], 1.75);
   assert.ok(mg.includes('MGS5 EV 64 kWh (el)'));
   assert.ok(!mg.some(m => m.indexOf('MG MG') === 0), 'inget dubblerat MG-prefix');
+});
+
+test('MG ZS EV visas en gång per batteri, med årsmodell', () => {
+  const ctx = createEnv();
+  ctx.bcApplyEvData([
+    { carName: 'MG ZS EV', kwhPerMil: 1.65, rangeKm: 440 },
+    { carName: 'MG ZS EV 44.5 kWh', kwhPerMil: 1.69, rangeKm: 263 }
+  ]);
+  const zs = Object.keys(ctx.BC_CAR_DB['MG']).filter(m => m.indexOf('MG ZS EV') === 0).sort();
+  assert.deepEqual(zs, ['MG ZS EV 44.5 kWh 2019–2021 (el)', 'MG ZS EV Long Range 72.6 kWh från 2022 (el)',
+    'MG ZS EV Standard Range 51 kWh från 2022 (el)']);
+  assert.equal(ctx.BC_EV_RANGE['MG'][zs[0]], 263);
+  assert.equal(ctx.BC_EV_RANGE['MG'][zs[1]], 440);
+  assert.equal(ctx.bcHittaBil('MG ZS EV', 'elbil').model, zs[1]);
 });
 
 test('bcApplyEvData hoppar över okända märken, nollvärden och skriver inte över', () => {
