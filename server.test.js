@@ -142,6 +142,22 @@ test('/api/fuel-price faller tillbaka på fasta priser när källan fallerar', a
   assert.deepEqual(body, FALLBACK);
 });
 
+test('/api/fuel-price visar det senast hämtade priset när källan fallerar, inte det fasta', async (t) => {
+  priceHandler = () => fakeResponse(PAGE_HTML);
+  await get('/api/fuel-price');
+  const nu = Date.now();
+  let klocka = nu + CACHE_TTL + 1000;
+  t.mock.method(Date, 'now', () => klocka);
+  let calls = 0;
+  priceHandler = () => { calls++; throw new Error('nätverksfel'); };
+  assert.equal((await get('/api/fuel-price')).body.bensin95, 16.39);
+  assert.equal((await get('/api/fuel-price')).body.bensin95, 16.39);
+  assert.equal(calls, 2); // bensin + diesel en gång, sedan väntar vi fem minuter
+  klocka += 6 * 60 * 1000;
+  priceHandler = () => fakeResponse(PAGE_HTML.replace('16.39', '17.01'));
+  assert.equal((await get('/api/fuel-price')).body.bensin95, 17.01);
+});
+
 test('misslyckad hämtning cachas inte — nästa anrop försöker igen', async () => {
   priceHandler = () => { throw new Error('nätverksfel'); };
   await get('/api/fuel-price');

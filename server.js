@@ -26,6 +26,8 @@ app.get('/bensinkostnad.js', (_, res) => res.redirect(301, KALKYLATOR_URL));
 // Cache 12 timmar – GlobalPetrolPrices uppdaterar varje måndag
 let cache   = null;
 let cacheTs = 0;
+let forsokTs = 0;   // senaste misslyckade hämtningen
+const FORSOK_IGEN = 5 * 60 * 1000;
 const CACHE_TTL = 12 * 60 * 60 * 1000;
 // Utan besökare på kalkylatorn förnyas cachen aldrig, så efter 12 h visar
 // /health "cold" och UptimeRobots nyckelordsövervakning larmar i onödan.
@@ -75,6 +77,8 @@ app.get('/api/fuel-price', async (req, res) => {
   if (cache && Date.now() - cacheTs < CACHE_TTL) {
     return res.json(cache);
   }
+  // Källan svarade nyss inte: visa det gamla priset direkt i stället för att vänta på ett nytt fel
+  if (cache && Date.now() - forsokTs < FORSOK_IGEN) return res.json(cache);
   try {
     const data = await fetchPrices();
     cache   = data;
@@ -82,8 +86,10 @@ app.get('/api/fuel-price', async (req, res) => {
     console.log('Priser hämtade:', data);
     res.json(data);
   } catch (err) {
-    console.warn('Fetch misslyckades, använder fallback:', err.message);
-    res.json(FALLBACK);
+    forsokTs = Date.now();
+    console.warn(`Fetch misslyckades, använder ${cache ? 'priset från ' + cache.updated : 'fallback'}:`, err.message);
+    // Det senast hämtade priset är alltid nyare än de fasta reservpriserna
+    res.json(cache || FALLBACK);
   }
 });
 
@@ -249,6 +255,7 @@ app.get('/health', (_, res) => res.json({
 function resetCache() {
   cache   = null;
   cacheTs = 0;
+  forsokTs = 0;
   elCache = {};
   elSnittCache = {};
 }
