@@ -354,6 +354,19 @@ test('elbilsappens länk väljer Kamiq och jämför med elbilen per år', async 
   assert.equal(trasig.bcBil2, null);
 });
 
+test('länk från CarAdvice: en bil utanför listan behåller sitt namn tills förbrukningen ändras', () => {
+  const ctx = createEnv({
+    location: { origin: 'https://elitrobban.se', pathname: '/branslekostnad-berakning/', search: '',
+      hash: '#bc=ar=1200&mode=bensin&bil=Provbil+Z7&cons=0.63&pris=18.34&mot=MG5+Long+Range&motkwh=1.68' },
+    fetchHandler: () => jsonResponse({ bensin95: 18.34, diesel: 22.3 })
+  });
+  ctx.bcApplySharedLink();
+  assert.equal(ctx.bcNuvarandeBil().namn, 'Provbil Z7');
+  assert.equal(ctx.bcNuvarandeBil().cons, 0.63);
+  ctx.els['bc-cons'].value = '0.8';
+  assert.equal(ctx.bcNuvarandeBil().namn, 'Din bensinbil');
+});
+
 test('bcApplySharedLink är no-op utan bc-hash', () => {
   const ctx = createEnv();
   assert.equal(ctx.bcApplySharedLink(), false);
