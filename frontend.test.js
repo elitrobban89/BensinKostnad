@@ -329,6 +329,31 @@ test('delad länk fyller fälten och bygger identisk URL tillbaka', () => {
   assert.equal(ctx.bcBuildShareUrl(), ctx.location.origin + ctx.location.pathname + ctx.location.hash);
 });
 
+test('elbilsappens länk väljer Kamiq och jämför med elbilen per år', async () => {
+  const lank = mot => createEnv({
+    location: { origin: 'https://elitrobban.se', pathname: '/branslekostnad-berakning/', search: '',
+      hash: '#bc=ar=1500&mode=bensin&bil=Skoda+Kamiq+1.0+TSI+110+hk+DSG&pris=18.34&' + mot },
+    fetchHandler: () => jsonResponse({ bensin95: 18.34, diesel: 22.3 })
+  });
+  const ctx = lank('mot=MG5+Long+Range&motkwh=1.80');
+  assert.equal(ctx.bcApplySharedLink(), true);
+  assert.equal(ctx.els['bc-cons'].value, 0.69);
+  assert.equal(ctx.els['bc-price'].value, '18.34');
+  assert.equal(ctx.bcArslage, true);
+  assert.equal(ctx.bcLasArMil(), 1500);
+  assert.equal(ctx.bcBil2.model, 'MG5 EV Long Range (el)');
+  assert.equal(ctx.bcBil2.cons, 1.68);              // listans förbrukning går före länkens
+  assert.match(ctx.bcBuildShareUrl(), /mot=MG5/);
+
+  const okand = lank('mot=Nybil+X9&motkwh=1.91');   // finns bara i elbilsappen
+  okand.bcApplySharedLink();
+  assert.equal(okand.bcBil2.namn, 'Nybil X9');
+  assert.equal(okand.bcBil2.cons, 1.91);
+  const trasig = lank('mot=Nybil+X9&motkwh=999');
+  trasig.bcApplySharedLink();
+  assert.equal(trasig.bcBil2, null);
+});
+
 test('bcApplySharedLink är no-op utan bc-hash', () => {
   const ctx = createEnv();
   assert.equal(ctx.bcApplySharedLink(), false);
@@ -355,8 +380,8 @@ test('bcGetElHomePriceAsync använder cache och faller tillbaka vid fel', async 
 test('bcGetFuelPricesAsync faller tillbaka på fasta priser vid nätverksfel', async () => {
   const ctx = createEnv({ fetchHandler: () => Promise.reject(new Error('nere')) });
   const priser = await ctx.bcGetFuelPricesAsync();
-  assert.equal(priser.bensin95, 15.39);
-  assert.equal(priser.diesel, 20.74);
+  assert.equal(priser.bensin95, 18.24);
+  assert.equal(priser.diesel, 22.54);
 });
 
 // ── Bränslejämförelsen ───────────────────────────────────────────
