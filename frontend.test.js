@@ -294,6 +294,13 @@ test('bcApplyEvData hoppar över okända märken, nollvärden och skriver inte �
   assert.equal(ctx.BC_CAR_DB['Tesla']['Model Y Long Range AWD (el)'], before);
 });
 
+test('Lotus är borttaget och kommer inte tillbaka ur sparad serverdata', () => {
+  const ctx = createEnv();
+  ctx.bcApplyEvData([{ carName: 'Lotus Eletre 600', kwhPerMil: 2.2, rangeKm: 600 }]);
+  assert.notEqual(ctx.BC_ICE_CACHE_KEY, 'bc_ice_cache'); // listan med Lotus Emira låg under det namnet
+  assert.equal(ctx.BC_CAR_DB['Lotus'], undefined);
+});
+
 // ── bcApplyIceData: bensin/diesel från servern ───────────────────
 
 test('bcApplyIceData matchar märkesprefix och sätter dieselsuffix', () => {
