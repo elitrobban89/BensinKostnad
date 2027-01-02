@@ -5934,6 +5934,8 @@ function bcRullaTillAppen() {
   // En djuplänk och ett eget scrollval är båda uttryckta önskemål om var sidan ska stå.
   // De slår vårt förval — annars rycker sidan ifrån besökaren.
   if (location.hash || bcAnvandarenRullade) return;
+  // Sidor med projekttoppen (2027-01-02, databasWebb/wordpress/toppar): toppen ska synas och har en egen knapp ner till appen.
+  if (document.querySelector('.pt-topp')) return;
   var mal = document.querySelector('.bc-wrap');
   if (!mal) return;
   if (bcInstallerad()) return; // appen visar bara kalkylatorn, och den ligger redan överst
